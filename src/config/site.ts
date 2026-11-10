@@ -11,4 +11,16 @@ export const siteConfig = {
     { label: "Sábado", hours: "08:00–13:00" },
     { label: "Domingo", hours: "Fechado" },
   ],
+  /**
+   * Redes e contato — PENDENTE: preencher com os endereços reais da loja.
+   * Vazio = o link aparece, mas leva para "#" (marcado como indisponível para leitores de tela).
+   * Ex.: instagram: "https://instagram.com/papele", whatsapp: "https://wa.me/5583999999999"
+   */
+  social: {
+    instagram: "",
+    whatsapp: "",
+    email: "",
+  },
 } as const;
+
+export type SocialNetwork = keyof typeof siteConfig.social;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { ROLE_LABELS } from "@/lib/auth/roles";
@@ -27,6 +28,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Link href="/" className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary">
               Ver loja <ExternalLink className="size-3.5" />
             </Link>
+            <ThemeToggle />
           </div>
         </div>
       </header>

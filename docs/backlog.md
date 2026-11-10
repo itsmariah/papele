@@ -25,6 +25,11 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Home com destaques, novidades e categorias (promoções entram na Fase 8)
 - [x] Estados de carregamento/erro/vazio/sem estoque
 - [ ] Favoritar direto do card na listagem (hoje só na página do produto)
+- [x] Subcategorias com seleção múltipla (produto em várias; filtro = tem todas), tags na página do produto
+- [x] Landing com identidade de papelaria, modo claro/escuro, animações leves (respeitam "reduzir movimento")
+- [x] Paginação numerada no catálogo, nos pedidos do cliente e nos pedidos do painel
+- [x] Acessibilidade: pular para o conteúdo, foco visível no TAB, menu mobile acessível, rótulos para leitor de tela
+- [ ] Preencher links reais de Instagram/WhatsApp/e-mail em `src/config/site.ts`
 - [ ] Ao alterar produto/estoque (painel, pedidos): chamar `revalidateTag("catalog")`
 
 ## Fase 4 — Conta do cliente
@@ -53,7 +58,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 ## Fase 7 — Painel administrativo
 - [x] Layout do painel com navegação por permissão + visão geral (contagem de pedidos por etapa)
 - [x] Pedidos: lista (abas, busca por nº/cliente, paginação), detalhe, confirmar/cancelar, avançar status (`advance_order`), observações internas, histórico, WhatsApp do cliente
-- [ ] Produtos (com fotos), categorias e estoque (`adjust_stock` + histórico)
+- [ ] Produtos (com fotos e subcategorias), categorias/subcategorias e estoque (`adjust_stock` + histórico)
 - [ ] Clientes
 - [ ] Gestão de equipe e papéis (proprietário)
 

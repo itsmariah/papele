@@ -53,6 +53,20 @@ async function ProductContent({ params }: { params: Params }) {
           <div className="flex flex-col gap-2">
             <h1 className="font-heading text-3xl font-semibold">{product.name}</h1>
             {product.sku && <p className="text-xs text-muted-foreground">Cód. {product.sku}</p>}
+            {product.category && product.subcategories.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5" aria-label="Características">
+                {product.subcategories.map((s) => (
+                  <li key={s.id}>
+                    <Link
+                      href={catalogHref({ category: product.category!.slug, subs: [s.slug] })}
+                      className="inline-flex min-h-7 items-center rounded-md border border-dashed px-2 text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary"
+                    >
+                      {s.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

@@ -1,16 +1,34 @@
+import Link from "next/link";
+import { PenLine } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { SocialLinks } from "./social-links";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t bg-muted/40">
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm sm:grid-cols-2">
-        <div>
-          <p className="font-heading text-xl font-semibold text-primary">{siteConfig.name}</p>
-          <p className="mt-1 text-muted-foreground">{siteConfig.description}</p>
+    <footer className="mt-auto bg-muted/50">
+      <div className="perforated h-1.5" aria-hidden />
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div className="lg:col-span-2">
+          <p className="inline-flex items-center gap-1.5 font-heading text-2xl font-semibold text-primary">
+            <PenLine className="size-5" aria-hidden /> {siteConfig.name}
+          </p>
+          <p className="mt-2 max-w-sm text-muted-foreground">{siteConfig.description}</p>
+          <SocialLinks className="mt-4" withLabels />
         </div>
+
+        <nav aria-label="Rodapé">
+          <p className="font-semibold">Loja</p>
+          <ul className="mt-2 space-y-1 text-muted-foreground">
+            <li><FooterLink href="/produtos">Produtos</FooterLink></li>
+            <li><FooterLink href="/carrinho">Carrinho</FooterLink></li>
+            <li><FooterLink href="/conta">Minha conta</FooterLink></li>
+            <li><FooterLink href="/conta/pedidos">Meus pedidos</FooterLink></li>
+          </ul>
+        </nav>
+
         <div>
           <p className="font-semibold">Horário de atendimento</p>
-          <ul className="mt-1 space-y-0.5 text-muted-foreground">
+          <ul className="mt-2 space-y-1 text-muted-foreground">
             {siteConfig.businessHours.map((d) => (
               <li key={d.label}>
                 {d.label}: {d.hours}
@@ -19,9 +37,17 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
-      <p className="pb-6 text-center text-xs text-muted-foreground">
-        © {siteConfig.name}
+      <p className="border-t px-4 py-5 text-center text-xs text-muted-foreground">
+        © {siteConfig.name} · Pedidos finalizados pelo WhatsApp
       </p>
     </footer>
+  );
+}
+
+function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex min-h-8 items-center rounded hover:text-primary">
+      {children}
+    </Link>
   );
 }

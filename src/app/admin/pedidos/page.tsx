@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Package, Search } from "lucide-react";
+import { Package, Search } from "lucide-react";
 import { EmptyState } from "@/components/catalog/empty-state";
+import { PaginationNav } from "@/components/pagination-nav";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,23 +104,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
         </div>
       )}
 
-      {pageCount > 1 && (
-        <nav aria-label="Paginação" className="flex items-center justify-center gap-3 text-sm">
-          {filters.page > 1 && (
-            <Button variant="outline" size="sm" nativeButton={false} render={<Link href={adminOrdersHref({ ...filters, page: filters.page - 1 })} />}>
-              <ChevronLeft /> Anterior
-            </Button>
-          )}
-          <span className="text-muted-foreground">
-            Página {filters.page} de {pageCount}
-          </span>
-          {filters.page < pageCount && (
-            <Button variant="outline" size="sm" nativeButton={false} render={<Link href={adminOrdersHref({ ...filters, page: filters.page + 1 })} />}>
-              Próxima <ChevronRight />
-            </Button>
-          )}
-        </nav>
-      )}
+      <PaginationNav page={filters.page} pageCount={pageCount} hrefFor={(page) => adminOrdersHref({ ...filters, page })} />
     </div>
   );
 }

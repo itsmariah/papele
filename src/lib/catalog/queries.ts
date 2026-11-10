@@ -33,9 +33,11 @@ export type ProductDetail = ProductCard & {
   categoryId: string | null;
   category: { name: string; slug: string } | null;
   images: ProductImage[];
+  subcategories: Subcategory[];
 };
 
 export type Category = { id: string; name: string; slug: string; description: string | null };
+export type Subcategory = { id: string; categoryId: string; name: string; slug: string };
 
 const CARD_COLUMNS =
   "id, name, slug, price_cents, stock_quantity, low_stock_threshold, product_images(storage_path, alt_text, position)";
@@ -121,6 +123,23 @@ export async function getCategories(): Promise<Category[]> {
   return data;
 }
 
+/** Subcategorias ativas da loja, na ordem definida pela equipe. */
+export async function getSubcategories(): Promise<Subcategory[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const storeId = await getStoreId();
+  const { data, error } = await createPublicClient()
+    .from("subcategories")
+    .select("id, category_id, name, slug")
+    .eq("store_id", storeId)
+    .eq("active", true)
+    .order("position")
+    .order("name");
+  if (error) fail("as subcategorias", error);
+  return data.map((s) => ({ id: s.id, categoryId: s.category_id, name: s.name, slug: s.slug }));
+}
+
 const SORTS: Record<SortKey, { column: string; ascending: boolean }[]> = {
   destaques: [
     { column: "featured", ascending: false },
@@ -138,6 +157,9 @@ export type ProductList = {
   pageCount: number;
   /** Categoria pedida na URL, se existir e estiver ativa. */
   category: Category | null;
+  /** Subcategorias da categoria atual (para os filtros) e as que estão aplicadas. */
+  subcategories: Subcategory[];
+  activeSubs: string[];
   /** A URL pediu uma categoria que não existe (ou foi desativada). */
   unknownCategory: boolean;
 };
@@ -150,11 +172,19 @@ export async function listProducts(filters: CatalogFilters): Promise<ProductList
   let category: Category | null = null;
   if (filters.category) {
     category = (await getCategories()).find((c) => c.slug === filters.category) ?? null;
-    if (!category) return { items: [], total: 0, pageCount: 0, category: null, unknownCategory: true };
+    if (!category) {
+      return { items: [], total: 0, pageCount: 0, category: null, subcategories: [], activeSubs: [], unknownCategory: true };
+    }
   }
+
+  const subcategories = category ? (await getSubcategories()).filter((s) => s.categoryId === category.id) : [];
+  // Slugs desconhecidos (subcategoria removida, URL editada) são simplesmente ignorados.
+  const active = subcategories.filter((s) => filters.subs.includes(s.slug));
 
   let query = activeProducts(await getStoreId(), { count: true });
   if (category) query = query.eq("category_id", category.id);
+  // Precisa ter TODAS as subcategorias selecionadas.
+  if (active.length) query = query.contains("subcategory_ids", active.map((s) => s.id));
 
   const tsQuery = toTsQuery(filters.q);
   if (tsQuery) query = query.textSearch("search_vector", tsQuery, { config: "portuguese" });
@@ -166,7 +196,10 @@ export async function listProducts(filters: CatalogFilters): Promise<ProductList
   const { data, error, count } = await query.range(from, from + PAGE_SIZE - 1);
 
   // PGRST103: página além do fim da lista — tratada como página vazia.
-  if (error?.code === "PGRST103") return { items: [], total: 0, pageCount: 0, category, unknownCategory: false };
+  const activeSubs = active.map((s) => s.slug);
+  if (error?.code === "PGRST103") {
+    return { items: [], total: 0, pageCount: 0, category, subcategories, activeSubs, unknownCategory: false };
+  }
   if (error) fail("os produtos", error);
 
   const total = count ?? 0;
@@ -175,6 +208,8 @@ export async function listProducts(filters: CatalogFilters): Promise<ProductList
     total,
     pageCount: Math.ceil(total / PAGE_SIZE),
     category,
+    subcategories,
+    activeSubs,
     unknownCategory: false,
   };
 }
@@ -212,7 +247,7 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
   const { data, error } = await createPublicClient()
     .from("products")
     .select(
-      "id, name, slug, description, sku, price_cents, stock_quantity, low_stock_threshold, category_id, categories(name, slug), product_images(storage_path, alt_text, position)",
+      "id, name, slug, description, sku, price_cents, stock_quantity, low_stock_threshold, category_id, subcategory_ids, categories(name, slug), product_images(storage_path, alt_text, position)",
     )
     .eq("store_id", storeId)
     .eq("status", "active")
@@ -222,6 +257,8 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
   if (!data) return null;
 
   const images = toImages(data.product_images, data.name);
+  const subcategoryIds = new Set(data.subcategory_ids);
+  const subcategories = subcategoryIds.size ? (await getSubcategories()).filter((s) => subcategoryIds.has(s.id)) : [];
   return {
     ...toCard(data),
     image: images[0] ?? null,
@@ -230,6 +267,7 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
     sku: data.sku,
     categoryId: data.category_id,
     category: data.categories,
+    subcategories,
   };
 }
 

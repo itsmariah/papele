@@ -21,19 +21,22 @@ O planejamento (especificação funcional e técnica, decisões pendentes e road
 ## Funcionalidades
 
 **Loja**
-- Home com busca, categorias, destaques e novidades
-- Catálogo com **busca full-text em português** que ignora acentos ("lapis" encontra "lápis") e aceita palavras incompletas ("cader" encontra "caderno"), filtro por categoria, ordenação (destaques, novidades, preço, nome) e paginação — tudo pela URL, funcionando até sem JavaScript
+- Landing com identidade de papelaria (folha pautada, quadriculado, post-its e fitas washi feitos só com CSS/SVG), busca, categorias, destaques, "como funciona", novidades e chamada para enviar a lista de material pelo WhatsApp
+- **Modo claro e escuro** (segue o sistema ou a escolha do cliente, sem "piscar" ao carregar) e animações leves que respeitam a preferência de reduzir movimento
+- Catálogo com **busca full-text em português** que ignora acentos ("lapis" encontra "lápis") e aceita palavras incompletas ("cader" encontra "caderno"), filtro por categoria, **subcategorias com seleção múltipla** (ex.: Cadernos → Espiral + 10 matérias + Pautado mostra os que têm as três), ordenação e paginação numerada — tudo pela URL, funcionando até sem JavaScript
 - Página do produto com galeria de fotos, preço, disponibilidade ("Últimas unidades", "Esgotado"), produtos relacionados e favoritar
 - Carrinho que funciona **sem login** (cookie seguro com só id e quantidade); avisa quando um item sai de linha ou o estoque diminui e ajusta com um clique
 - Checkout com **entrega ou retirada**, frete **por bairro** calculado no servidor (bairros não atendidos aparecem bloqueados) e observações
 - Pedido salvo antes do WhatsApp, com botão **"Enviar pedido pelo WhatsApp"** e mensagem montada a partir do pedido salvo
 - **Reserva de estoque** de 20 minutos (configurável) ao fazer o pedido, com o prazo exibido para o cliente
 - Estados de carregamento, vazio, erro e "não encontrado" em todas as telas
+- **Acessibilidade**: link "Pular para o conteúdo", foco sempre visível na navegação por TAB, menu mobile com `aria-expanded` e fechamento por Esc, áreas de toque de pelo menos 40px e rótulos para leitores de tela
+- Links para Instagram, WhatsApp e e-mail da loja no rodapé (configuráveis em `src/config/site.ts`)
 
 **Conta do cliente**
 - Cadastro com nome, e-mail, WhatsApp, senha e endereço completo; login e recuperação de senha por e-mail
 - Endereços com preenchimento automático pelo **ViaCEP** (editável, com fallback manual), vários endereços e endereço padrão
-- Favoritos, histórico de pedidos e detalhe de cada pedido com status
+- Favoritos, histórico de pedidos paginado e detalhe de cada pedido com status
 
 **Painel administrativo**
 - Menu que mostra só os módulos permitidos ao papel de quem está logado
@@ -113,11 +116,11 @@ src/
 │   ├── (auth)/           # /login, /cadastro, /recuperar-senha, /nova-senha
 │   ├── admin/            # painel (protegido por papel): visão geral, /admin/pedidos
 │   └── auth/confirm/     # retorno dos links de e-mail do Supabase
-├── components/           # por domínio: catalog, cart, orders, address, forms, layout, ui (shadcn)
+├── components/           # por domínio: catalog, cart, orders, home, theme, address, forms, layout, ui (shadcn)
 ├── lib/
 │   ├── supabase/         # clientes (browser, server, anônimo, admin) e tipos gerados
 │   ├── auth/             # sessão, papéis e permissões (requireUser, requireStaff, requirePermission)
-│   ├── catalog/          # filtros da URL e leituras cacheadas da vitrine
+│   ├── catalog/          # filtros da URL (categoria, subcategorias, busca) e leituras cacheadas da vitrine
 │   ├── cart/             # cookie do carrinho e conferência com preço/estoque atuais
 │   ├── orders/           # rótulos de status, frete por bairro, mensagem do WhatsApp, filtros do painel
 │   └── validation/       # schemas Zod compartilhados
@@ -127,13 +130,14 @@ supabase/
 ├── migrations/           # schema, RLS e funções SQL (uma migration por fase)
 ├── seed.sql              # dados de desenvolvimento local
 ├── sample-catalog.sql    # produtos de exemplo
+├── sample-subcategories.sql   # subcategorias de exemplo (cadernos, canetas)
 └── sample-delivery-zones.sql  # bairros e taxas de exemplo
 docs/backlog.md           # roadmap e decisões pendentes
 ```
 
 ## Modelo de dados (resumo)
 
-`stores` → `store_settings` (1:1) · `stores` → `store_members` (1:N, papel da equipe) · `profiles` → `customer_addresses` (1:N) · `profiles` → `favorites` (N:N com `products`) · `categories` → `products` (1:N) · `products` → `product_images` (1:N) · `stores` → `delivery_zones` (1:N) · `orders` → `order_items` (1:N, snapshot) · `orders` → `order_status_history` (1:N) · `orders` → `order_internal_notes` (1:N) · `orders` → `inventory_reservations` (1:N) · `products` → `inventory_movements` (1:N) · `audit_logs`.
+`stores` → `store_settings` (1:1) · `stores` → `store_members` (1:N, papel da equipe) · `profiles` → `customer_addresses` (1:N) · `profiles` → `favorites` (N:N com `products`) · `categories` → `products` (1:N) · `categories` → `subcategories` (1:N) · `products` ↔ `subcategories` (N:N via `product_subcategories`) · `products` → `product_images` (1:N) · `stores` → `delivery_zones` (1:N) · `orders` → `order_items` (1:N, snapshot) · `orders` → `order_status_history` (1:N) · `orders` → `order_internal_notes` (1:N) · `orders` → `inventory_reservations` (1:N) · `products` → `inventory_movements` (1:N) · `audit_logs`.
 
 Funções principais: `create_order`, `confirm_order`, `cancel_order`, `advance_order`, `adjust_stock`, `expire_reservations`, `available_stock`, `has_store_role`.
 
@@ -162,7 +166,7 @@ npm run dev        # http://localhost:3000
 
 Com o Supabase local (Docker): `npm run db:start`, `npm run db:reset` (migrations + seed) e `npm run db:types`.
 
-Para ter o que ver na vitrine, rode no SQL Editor do Supabase os scripts de exemplo [`supabase/sample-catalog.sql`](supabase/sample-catalog.sql) (produtos) e [`supabase/sample-delivery-zones.sql`](supabase/sample-delivery-zones.sql) (bairros, taxas e o WhatsApp da loja).
+Para ter o que ver na vitrine, rode no SQL Editor do Supabase, nesta ordem, os scripts de exemplo [`supabase/sample-catalog.sql`](supabase/sample-catalog.sql) (produtos), [`supabase/sample-subcategories.sql`](supabase/sample-subcategories.sql) (subcategorias) e [`supabase/sample-delivery-zones.sql`](supabase/sample-delivery-zones.sql) (bairros, taxas e o WhatsApp da loja).
 
 ### Adicionar alguém à equipe
 

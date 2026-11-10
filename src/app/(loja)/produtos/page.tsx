@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PackageOpen, SearchX } from "lucide-react";
-import { CategoryNav, Pagination, SearchForm } from "@/components/catalog/catalog-controls";
+import { CategoryNav, Pagination, SearchForm, SubcategoryNav } from "@/components/catalog/catalog-controls";
 import { EmptyState } from "@/components/catalog/empty-state";
 import { ProductGrid, ProductGridSkeleton } from "@/components/catalog/product-card";
 import { SortSelect } from "@/components/catalog/sort-select";
@@ -34,12 +34,20 @@ async function Catalog({ searchParams }: { searchParams: SearchParams }) {
     <div className="mt-6 flex flex-col gap-6">
       <SearchForm filters={filters} className="max-w-xl" />
       {categories.length > 0 && <CategoryNav categories={categories} filters={filters} />}
+      {result.category && (
+        <SubcategoryNav subcategories={result.subcategories} filters={filters} categoryName={result.category.name} />
+      )}
 
       {result.items.length > 0 ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              {summary(result.total, filters, result.category?.name)}
+              {summary(
+                result.total,
+                filters,
+                result.category?.name,
+                result.subcategories.filter((s) => result.activeSubs.includes(s.slug)).map((s) => s.name),
+              )}
             </p>
             <SortSelect filters={filters} />
           </div>
@@ -53,9 +61,9 @@ async function Catalog({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
-function summary(total: number, filters: CatalogFilters, categoryName?: string) {
+function summary(total: number, filters: CatalogFilters, categoryName?: string, subNames: string[] = []) {
   const count = total === 1 ? "1 produto" : `${total} produtos`;
-  const where = categoryName ? ` em ${categoryName}` : "";
+  const where = categoryName ? ` em ${categoryName}${subNames.length ? ` · ${subNames.join(" + ")}` : ""}` : "";
   return filters.q ? `${count} para “${filters.q}”${where}` : `${count}${where}`;
 }
 
