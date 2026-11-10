@@ -17,3 +17,21 @@ export function formatPhone(value: string) {
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export const formatCents = (cents: number) => brl.format(cents / 100);
+
+// Horário da loja (Paraíba, UTC−3) — independe do fuso do servidor.
+const STORE_TIME_ZONE = "America/Fortaleza";
+const dateTimeShort = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: STORE_TIME_ZONE });
+const timeOnly = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: STORE_TIME_ZONE });
+
+/** 10/11/2026 14:35 */
+export const formatDateTime = (iso: string | Date) => dateTimeShort.format(new Date(iso));
+/** 14:35 */
+export const formatTime = (iso: string | Date) => timeOnly.format(new Date(iso));
+
+/** Telefone salvo (só dígitos, DDD + número) → dígitos para wa.me (com 55). */
+export function whatsAppDigits(phone: string | null | undefined): string | null {
+  const d = onlyDigits(phone ?? "");
+  if (d.length === 10 || d.length === 11) return `55${d}`;
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return d;
+  return null;
+}

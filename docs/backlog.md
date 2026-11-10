@@ -51,7 +51,10 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Vitrine (cache de 1h) ainda mostra o estoque físico; revalidar `catalog` ao confirmar/cancelar/ajustar (Fase 7)
 
 ## Fase 7 — Painel administrativo
-- [ ] Pedidos (confirmar/cancelar via funções da Fase 6, demais status, observações internas), produtos, categorias, clientes, estoque
+- [x] Layout do painel com navegação por permissão + visão geral (contagem de pedidos por etapa)
+- [x] Pedidos: lista (abas, busca por nº/cliente, paginação), detalhe, confirmar/cancelar, avançar status (`advance_order`), observações internas, histórico, WhatsApp do cliente
+- [ ] Produtos (com fotos), categorias e estoque (`adjust_stock` + histórico)
+- [ ] Clientes
 - [ ] Gestão de equipe e papéis (proprietário)
 
 ## Fase 8 — Campanhas e relatórios

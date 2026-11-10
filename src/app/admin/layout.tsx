@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { ExternalLink } from "lucide-react";
+import { siteConfig } from "@/config/site";
+import { can, type Permission } from "@/lib/auth/permissions";
+import { ROLE_LABELS } from "@/lib/auth/roles";
+import { requireStaff } from "@/lib/auth/session";
+import { AdminNav, type AdminNavKey } from "./_components/admin-nav";
+
+const NAV: { key: AdminNavKey; permission: Permission }[] = [
+  { key: "dashboard", permission: "orders.view" },
+  { key: "orders", permission: "orders.view" },
+];
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-full flex-1 flex-col bg-muted/30">
+      <header className="sticky top-0 z-40 border-b bg-background">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
+          <Link href="/admin" className="font-heading text-xl font-semibold text-primary">
+            {siteConfig.name} <span className="text-sm font-medium text-muted-foreground">Painel</span>
+          </Link>
+          <div className="flex items-center gap-4 text-sm">
+            <Suspense fallback={null}>
+              <RoleLabel />
+            </Suspense>
+            <Link href="/" className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary">
+              Ver loja <ExternalLink className="size-3.5" />
+            </Link>
+          </div>
+        </div>
+      </header>
+      <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 md:grid-cols-[200px_1fr]">
+        <aside>
+          <Suspense fallback={<div className="h-24 animate-pulse rounded-lg bg-muted" />}>
+            <Nav />
+          </Suspense>
+        </aside>
+        <main className="min-w-0">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+/** Garante que só a equipe vê o painel e mostra só os módulos do papel. */
+async function Nav() {
+  const { role } = await requireStaff("operator");
+  return <AdminNav items={NAV.filter((item) => can(role, item.permission)).map((item) => item.key)} />;
+}
+
+async function RoleLabel() {
+  const { role } = await requireStaff("operator");
+  return <span className="hidden text-muted-foreground sm:inline">{ROLE_LABELS[role]}</span>;
+}
