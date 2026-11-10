@@ -14,6 +14,8 @@ const NAV: { key: AdminNavKey; permission: Permission }[] = [
   { key: "products", permission: "catalog.view" },
   { key: "categories", permission: "catalog.view" },
   { key: "inventory", permission: "catalog.view" },
+  { key: "customers", permission: "customers.view" },
+  { key: "team", permission: "team.manage" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

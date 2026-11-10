@@ -47,7 +47,9 @@ O planejamento (especificação funcional e técnica, decisões pendentes e road
 - Produtos com busca, filtros e paginação; cadastro e edição com **fotos** (enviadas direto ao Storage, reduzidas no navegador, com capa, ordem e texto alternativo), subcategorias, destaque e situação (rascunho, à venda, arquivado)
 - Categorias e subcategorias: criar, editar, ordenar, ocultar da loja e remover
 - Estoque com físico, reservado e disponível, filtros de **estoque baixo** e esgotados, ajuste de entrada/saída com motivo e histórico de movimentações por produto
-- Equipe com quatro níveis de acesso — **Proprietário**, **Gerente**, **Atendente** e **Desenvolvimento** (acesso técnico temporário) — com permissões por ação
+- Clientes com busca por nome, e-mail ou telefone, número de pedidos, total gasto e último pedido; detalhe com contato (WhatsApp/e-mail), endereços e histórico
+- Equipe gerenciada pelo próprio painel (proprietário): adicionar pela conta, trocar papel, desativar e remover — com registro em `audit_logs`
+- Quatro níveis de acesso — **Proprietário**, **Gerente**, **Atendente** e **Desenvolvimento** (acesso técnico temporário) — com permissões por ação, e atalho "Painel" na loja só para quem é da equipe
 
 ## Stack técnica
 
@@ -117,7 +119,7 @@ src/
 ├── app/
 │   ├── (loja)/           # vitrine pública: home, /produtos, /carrinho, /checkout, /conta
 │   ├── (auth)/           # /login, /cadastro, /recuperar-senha, /nova-senha
-│   ├── admin/            # painel (protegido por papel): visão geral, pedidos, produtos, categorias, estoque
+│   ├── admin/            # painel (protegido por papel): visão geral, pedidos, produtos, categorias, estoque, clientes, equipe
 │   └── auth/confirm/     # retorno dos links de e-mail do Supabase
 ├── components/           # por domínio: catalog, cart, orders, home, theme, address, forms, layout, ui (shadcn)
 ├── lib/
@@ -142,7 +144,7 @@ docs/backlog.md           # roadmap e decisões pendentes
 
 `stores` → `store_settings` (1:1) · `stores` → `store_members` (1:N, papel da equipe) · `profiles` → `customer_addresses` (1:N) · `profiles` → `favorites` (N:N com `products`) · `categories` → `products` (1:N) · `categories` → `subcategories` (1:N) · `products` ↔ `subcategories` (N:N via `product_subcategories`) · `products` → `product_images` (1:N) · `stores` → `delivery_zones` (1:N) · `orders` → `order_items` (1:N, snapshot) · `orders` → `order_status_history` (1:N) · `orders` → `order_internal_notes` (1:N) · `orders` → `inventory_reservations` (1:N) · `products` → `inventory_movements` (1:N) · `audit_logs`.
 
-Funções principais: `create_order`, `confirm_order`, `cancel_order`, `advance_order`, `adjust_stock`, `expire_reservations`, `available_stock`, `has_store_role`.
+Funções principais: `create_order`, `confirm_order`, `cancel_order`, `advance_order`, `adjust_stock`, `expire_reservations`, `available_stock`, `set_product_subcategories`, `staff_customers`, `staff_team`, `save_store_member`, `remove_store_member`, `has_store_role`.
 
 ## Segurança
 
@@ -171,11 +173,11 @@ Com o Supabase local (Docker): `npm run db:start`, `npm run db:reset` (migration
 
 Para ter o que ver na vitrine, rode no SQL Editor do Supabase, nesta ordem, os scripts de exemplo [`supabase/sample-catalog.sql`](supabase/sample-catalog.sql) (produtos), [`supabase/sample-subcategories.sql`](supabase/sample-subcategories.sql) (subcategorias) e [`supabase/sample-delivery-zones.sql`](supabase/sample-delivery-zones.sql) (bairros, taxas e o WhatsApp da loja).
 
-### Adicionar alguém à equipe
+### Acessar o painel
 
-Papéis: `operator` (Atendente), `manager` (Gerente), `owner` (Proprietário) e `developer` (Desenvolvimento — nível de proprietário durante o projeto; ver `src/lib/auth/permissions.ts`).
+O painel fica em **`/admin`** (ex.: http://localhost:3000/admin). Papéis: `operator` (Atendente), `manager` (Gerente), `owner` (Proprietário) e `developer` (Desenvolvimento — nível de proprietário durante o projeto; ver `src/lib/auth/permissions.ts`).
 
-A pessoa precisa ter criado a conta em `/cadastro`. Depois, no SQL Editor do Supabase, troque o e-mail e o papel. **Se aparecer "No rows returned" e nada mudar, o e-mail não foi encontrado.**
+Depois que existe um proprietário, a equipe é gerenciada em **Painel → Equipe**. Só o **primeiro proprietário** precisa ser criado pelo SQL Editor do Supabase: crie a conta em `/cadastro` e rode o comando abaixo com o seu e-mail. **Se aparecer "No rows returned" e nada mudar, o e-mail não foi encontrado.**
 
 ```sql
 insert into public.store_members (store_id, user_id, role)
@@ -204,7 +206,7 @@ returning user_id, role;  -- deve devolver 1 linha
 - [x] Fase 4 — Conta do cliente
 - [x] Fase 5 — Carrinho e pedidos
 - [x] Fase 6 — Estoque (reserva, confirmação, cancelamento e expiração)
-- [ ] Fase 7 — Painel administrativo *(pedidos, produtos, categorias e estoque concluídos; clientes e equipe em andamento)*
+- [x] Fase 7 — Painel administrativo (pedidos, produtos, categorias, estoque, clientes e equipe)
 - [ ] Fase 8 — Campanhas e relatórios (cupons, promoções, regras de frete, indicadores, avaliações)
 - [ ] Fase 9 — Qualidade e lançamento (testes, acessibilidade, LGPD, deploy com domínio próprio)
 - [ ] Futuro — Pagamento online no próprio site

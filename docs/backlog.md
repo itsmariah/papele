@@ -61,8 +61,9 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Produtos: lista (busca, situação, categoria, paginação), cadastro/edição, fotos (envio direto ao Storage, redução no navegador, capa, ordem, texto alternativo), subcategorias
 - [x] Categorias e subcategorias: criar, editar, ordenar, ocultar e remover (categoria só se vazia)
 - [x] Estoque: físico/reservado/disponível, filtros "estoque baixo" e "esgotados", ajuste com motivo e histórico por produto
-- [ ] Clientes
-- [ ] Gestão de equipe e papéis (proprietário)
+- [x] Clientes: lista (busca por nome/e-mail/telefone, pedidos, total gasto), detalhe com contato, endereços e pedidos
+- [x] Atalho "Painel" na loja, visível só para a equipe
+- [x] Gestão de equipe e papéis pelo painel (proprietário), com audit_logs; ninguém altera o próprio acesso
 
 ## Fase 8 — Campanhas e relatórios
 - [ ] Cupons, promoções por produto, descontos gerais

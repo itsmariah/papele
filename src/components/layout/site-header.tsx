@@ -7,6 +7,7 @@ import { cartItemCount } from "@/lib/cart/cookie";
 import { catalogHref } from "@/lib/catalog/params";
 import { getCategories } from "@/lib/catalog/queries";
 import { MobileMenu } from "./mobile-menu";
+import { StaffPanelLink } from "./staff-panel-link";
 
 export function SiteHeader() {
   return (
@@ -27,6 +28,9 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-0.5">
+          <Suspense fallback={null}>
+            <StaffPanelLink />
+          </Suspense>
           <ThemeToggle />
           <IconLink href="/conta/favoritos" label="Favoritos" className="hidden sm:inline-flex">
             <Heart className="size-5" aria-hidden />

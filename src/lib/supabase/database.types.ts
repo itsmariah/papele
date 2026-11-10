@@ -864,6 +864,45 @@ export type Database = {
         }
         Returns: boolean
       }
+      staff_customers: {
+        Args: { p_limit?: number; p_offset?: number; p_search?: string; p_store_id: string; p_user_id?: string }
+        Returns: {
+          created_at: string
+          email: string
+          full_name: string
+          is_staff: boolean
+          last_order_at: string | null
+          orders_count: number
+          phone: string | null
+          spent_cents: number
+          total_count: number
+          user_id: string
+        }[]
+      }
+      staff_team: {
+        Args: { p_store_id: string }
+        Returns: {
+          active: boolean
+          created_at: string
+          email: string
+          full_name: string
+          role: Database["public"]["Enums"]["store_role"]
+          user_id: string
+        }[]
+      }
+      save_store_member: {
+        Args: {
+          p_active?: boolean
+          p_email: string
+          p_role: Database["public"]["Enums"]["store_role"]
+          p_store_id: string
+        }
+        Returns: string
+      }
+      remove_store_member: {
+        Args: { p_store_id: string; p_user_id: string }
+        Returns: undefined
+      }
       set_product_subcategories: {
         Args: { p_product_id: string; p_subcategory_ids: string[] }
         Returns: undefined
