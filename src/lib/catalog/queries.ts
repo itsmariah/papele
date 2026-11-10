@@ -1,0 +1,253 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { getServerEnv } from "@/lib/env.server";
+import { createPublicClient, productImageUrl } from "@/lib/supabase/public";
+import { PAGE_SIZE, toTsQuery, type CatalogFilters, type SortKey } from "./params";
+
+/**
+ * Leituras públicas da vitrine, cacheadas com a tag "catalog".
+ * Quem alterar produtos/categorias/estoque (painel, pedidos) deve chamar
+ * `revalidateTag("catalog")` para a vitrine refletir a mudança na hora.
+ *
+ * Preço e estoque exibidos aqui são informativos: carrinho e pedido sempre
+ * recalculam no servidor (regra inegociável do projeto).
+ */
+export const CATALOG_TAG = "catalog";
+
+export type Availability = "in_stock" | "low_stock" | "out_of_stock";
+
+export type ProductImage = { url: string; alt: string };
+
+export type ProductCard = {
+  id: string;
+  name: string;
+  slug: string;
+  priceCents: number;
+  availability: Availability;
+  image: ProductImage | null;
+};
+
+export type ProductDetail = ProductCard & {
+  description: string;
+  sku: string | null;
+  categoryId: string | null;
+  category: { name: string; slug: string } | null;
+  images: ProductImage[];
+};
+
+export type Category = { id: string; name: string; slug: string; description: string | null };
+
+const CARD_COLUMNS =
+  "id, name, slug, price_cents, stock_quantity, low_stock_threshold, product_images(storage_path, alt_text, position)";
+
+type RawImage = { storage_path: string; alt_text: string; position: number };
+type RawCard = {
+  id: string;
+  name: string;
+  slug: string;
+  price_cents: number;
+  stock_quantity: number;
+  low_stock_threshold: number;
+  product_images: RawImage[];
+};
+
+// Fase 6: descontar as reservas ativas (inventory_reservations) do estoque físico.
+function availabilityOf(stock: number, lowThreshold: number): Availability {
+  if (stock <= 0) return "out_of_stock";
+  if (stock <= lowThreshold) return "low_stock";
+  return "in_stock";
+}
+
+function toImages(raw: RawImage[], productName: string): ProductImage[] {
+  return [...raw]
+    .sort((a, b) => a.position - b.position)
+    .map((img) => ({ url: productImageUrl(img.storage_path), alt: img.alt_text || productName }));
+}
+
+function toCard(row: RawCard): ProductCard {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    priceCents: row.price_cents,
+    availability: availabilityOf(row.stock_quantity, row.low_stock_threshold),
+    image: toImages(row.product_images, row.name)[0] ?? null,
+  };
+}
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`Falha ao carregar ${what}: ${error.message}`);
+}
+
+/** store_id resolvido no servidor a partir do STORE_SLUG (nunca do navegador). */
+async function getStoreId(): Promise<string> {
+  "use cache";
+  cacheLife("days");
+  cacheTag("store");
+  const { STORE_SLUG } = getServerEnv();
+  const { data, error } = await createPublicClient()
+    .from("stores")
+    .select("id")
+    .eq("slug", STORE_SLUG)
+    .single();
+  if (error || !data) throw new Error(`Loja "${STORE_SLUG}" não encontrada. Rodou o seed?`);
+  return data.id;
+}
+
+/** Base de toda listagem pública: produtos ativos da loja, com a 1ª foto. */
+function activeProducts(storeId: string, options?: { count?: boolean }) {
+  return createPublicClient()
+    .from("products")
+    .select(CARD_COLUMNS, options?.count ? { count: "exact" } : undefined)
+    .eq("store_id", storeId)
+    .eq("status", "active")
+    .order("position", { referencedTable: "product_images" })
+    .limit(1, { referencedTable: "product_images" });
+}
+
+export async function getCategories(): Promise<Category[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const storeId = await getStoreId();
+  const { data, error } = await createPublicClient()
+    .from("categories")
+    .select("id, name, slug, description")
+    .eq("store_id", storeId)
+    .eq("active", true)
+    .order("position")
+    .order("name");
+  if (error) fail("as categorias", error);
+  return data;
+}
+
+const SORTS: Record<SortKey, { column: string; ascending: boolean }[]> = {
+  destaques: [
+    { column: "featured", ascending: false },
+    { column: "created_at", ascending: false },
+  ],
+  novidades: [{ column: "created_at", ascending: false }],
+  "menor-preco": [{ column: "price_cents", ascending: true }],
+  "maior-preco": [{ column: "price_cents", ascending: false }],
+  "a-z": [{ column: "name", ascending: true }],
+};
+
+export type ProductList = {
+  items: ProductCard[];
+  total: number;
+  pageCount: number;
+  /** Categoria pedida na URL, se existir e estiver ativa. */
+  category: Category | null;
+  /** A URL pediu uma categoria que não existe (ou foi desativada). */
+  unknownCategory: boolean;
+};
+
+export async function listProducts(filters: CatalogFilters): Promise<ProductList> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+
+  let category: Category | null = null;
+  if (filters.category) {
+    category = (await getCategories()).find((c) => c.slug === filters.category) ?? null;
+    if (!category) return { items: [], total: 0, pageCount: 0, category: null, unknownCategory: true };
+  }
+
+  let query = activeProducts(await getStoreId(), { count: true });
+  if (category) query = query.eq("category_id", category.id);
+
+  const tsQuery = toTsQuery(filters.q);
+  if (tsQuery) query = query.textSearch("search_vector", tsQuery, { config: "portuguese" });
+
+  for (const { column, ascending } of SORTS[filters.sort]) query = query.order(column, { ascending });
+  query = query.order("id"); // desempate estável para a paginação
+
+  const from = (filters.page - 1) * PAGE_SIZE;
+  const { data, error, count } = await query.range(from, from + PAGE_SIZE - 1);
+
+  // PGRST103: página além do fim da lista — tratada como página vazia.
+  if (error?.code === "PGRST103") return { items: [], total: 0, pageCount: 0, category, unknownCategory: false };
+  if (error) fail("os produtos", error);
+
+  const total = count ?? 0;
+  return {
+    items: data.map(toCard),
+    total,
+    pageCount: Math.ceil(total / PAGE_SIZE),
+    category,
+    unknownCategory: false,
+  };
+}
+
+export async function getFeaturedProducts(limit = 8): Promise<ProductCard[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await activeProducts(await getStoreId())
+    .eq("featured", true)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) fail("os destaques", error);
+  return data.map(toCard);
+}
+
+export async function getNewestProducts(limit = 8): Promise<ProductCard[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await activeProducts(await getStoreId())
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) fail("as novidades", error);
+  return data.map(toCard);
+}
+
+export async function getProduct(slug: string): Promise<ProductDetail | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  if (!/^[a-z0-9-]{1,200}$/.test(slug)) return null;
+
+  const storeId = await getStoreId();
+  const { data, error } = await createPublicClient()
+    .from("products")
+    .select(
+      "id, name, slug, description, sku, price_cents, stock_quantity, low_stock_threshold, category_id, categories(name, slug), product_images(storage_path, alt_text, position)",
+    )
+    .eq("store_id", storeId)
+    .eq("status", "active")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) fail("o produto", error);
+  if (!data) return null;
+
+  const images = toImages(data.product_images, data.name);
+  return {
+    ...toCard(data),
+    image: images[0] ?? null,
+    images,
+    description: data.description,
+    sku: data.sku,
+    categoryId: data.category_id,
+    category: data.categories,
+  };
+}
+
+/** Outros produtos da mesma categoria (ou novidades, se o produto não tiver categoria). */
+export async function getRelatedProducts(
+  productId: string,
+  categoryId: string | null,
+  limit = 4,
+): Promise<ProductCard[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  let query = activeProducts(await getStoreId()).neq("id", productId);
+  if (categoryId) query = query.eq("category_id", categoryId);
+  const { data, error } = await query
+    .order("featured", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) fail("os produtos relacionados", error);
+  return data.map(toCard);
+}

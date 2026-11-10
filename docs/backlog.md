@@ -20,10 +20,12 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Automatizar os testes de RLS (incluir papéis atendente/gerente)
 
 ## Fase 3 — Catálogo
-- [ ] Listagem com paginação, busca (full-text pt) e filtro por categoria
-- [ ] Página de produto (fotos, preço, disponibilidade, relacionados)
-- [ ] Home com destaques, categorias e promoções
-- [ ] Estados de carregamento/erro/vazio/sem estoque
+- [x] Listagem com paginação, busca (full-text pt, sem acento, por prefixo), filtro por categoria e ordenação
+- [x] Página de produto (fotos, preço, disponibilidade, relacionados, favoritar)
+- [x] Home com destaques, novidades e categorias (promoções entram na Fase 8)
+- [x] Estados de carregamento/erro/vazio/sem estoque
+- [ ] Favoritar direto do card na listagem (hoje só na página do produto)
+- [ ] Ao alterar produto/estoque (painel, pedidos): chamar `revalidateTag("catalog")`
 
 ## Fase 4 — Conta do cliente
 - [x] Cadastro (nome, e-mail, WhatsApp, senha + endereço completo) + login + recuperação de senha

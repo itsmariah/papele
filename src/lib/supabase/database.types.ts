@@ -256,6 +256,7 @@ export type Database = {
           low_stock_threshold: number
           name: string
           price_cents: number
+          search_vector: unknown
           sku: string | null
           slug: string
           status: Database["public"]["Enums"]["product_status"]
@@ -445,6 +446,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      immutable_unaccent: { Args: { value: string }; Returns: string }
       role_rank: {
         Args: { r: Database["public"]["Enums"]["store_role"] }
         Returns: number
