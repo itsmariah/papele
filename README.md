@@ -44,6 +44,9 @@ O planejamento (especificação funcional e técnica, decisões pendentes e road
 - Pedidos com abas por status, busca por número ou cliente e paginação
 - Detalhe do pedido com ações conforme a etapa: **confirmar** (dá baixa no estoque), em preparo, pronto para retirada / saiu para entrega, concluir e **cancelar** com motivo (libera a reserva ou devolve ao estoque)
 - Observações internas visíveis só para a equipe, histórico de status com autor e atalho para o WhatsApp do cliente
+- Produtos com busca, filtros e paginação; cadastro e edição com **fotos** (enviadas direto ao Storage, reduzidas no navegador, com capa, ordem e texto alternativo), subcategorias, destaque e situação (rascunho, à venda, arquivado)
+- Categorias e subcategorias: criar, editar, ordenar, ocultar da loja e remover
+- Estoque com físico, reservado e disponível, filtros de **estoque baixo** e esgotados, ajuste de entrada/saída com motivo e histórico de movimentações por produto
 - Equipe com quatro níveis de acesso — **Proprietário**, **Gerente**, **Atendente** e **Desenvolvimento** (acesso técnico temporário) — com permissões por ação
 
 ## Stack técnica
@@ -114,7 +117,7 @@ src/
 ├── app/
 │   ├── (loja)/           # vitrine pública: home, /produtos, /carrinho, /checkout, /conta
 │   ├── (auth)/           # /login, /cadastro, /recuperar-senha, /nova-senha
-│   ├── admin/            # painel (protegido por papel): visão geral, /admin/pedidos
+│   ├── admin/            # painel (protegido por papel): visão geral, pedidos, produtos, categorias, estoque
 │   └── auth/confirm/     # retorno dos links de e-mail do Supabase
 ├── components/           # por domínio: catalog, cart, orders, home, theme, address, forms, layout, ui (shadcn)
 ├── lib/
@@ -201,7 +204,7 @@ returning user_id, role;  -- deve devolver 1 linha
 - [x] Fase 4 — Conta do cliente
 - [x] Fase 5 — Carrinho e pedidos
 - [x] Fase 6 — Estoque (reserva, confirmação, cancelamento e expiração)
-- [ ] Fase 7 — Painel administrativo *(pedidos concluídos; produtos, categorias, estoque, clientes e equipe em andamento)*
+- [ ] Fase 7 — Painel administrativo *(pedidos, produtos, categorias e estoque concluídos; clientes e equipe em andamento)*
 - [ ] Fase 8 — Campanhas e relatórios (cupons, promoções, regras de frete, indicadores, avaliações)
 - [ ] Fase 9 — Qualidade e lançamento (testes, acessibilidade, LGPD, deploy com domínio próprio)
 - [ ] Futuro — Pagamento online no próprio site

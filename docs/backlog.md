@@ -30,7 +30,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Paginação numerada no catálogo, nos pedidos do cliente e nos pedidos do painel
 - [x] Acessibilidade: pular para o conteúdo, foco visível no TAB, menu mobile acessível, rótulos para leitor de tela
 - [ ] Preencher links reais de Instagram/WhatsApp/e-mail em `src/config/site.ts`
-- [ ] Ao alterar produto/estoque (painel, pedidos): chamar `revalidateTag("catalog")`
+- [x] Ao alterar produto/estoque (painel, pedidos): `updateTag`/`revalidateTag("catalog")`
 
 ## Fase 4 — Conta do cliente
 - [x] Cadastro (nome, e-mail, WhatsApp, senha + endereço completo) + login + recuperação de senha
@@ -58,7 +58,9 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 ## Fase 7 — Painel administrativo
 - [x] Layout do painel com navegação por permissão + visão geral (contagem de pedidos por etapa)
 - [x] Pedidos: lista (abas, busca por nº/cliente, paginação), detalhe, confirmar/cancelar, avançar status (`advance_order`), observações internas, histórico, WhatsApp do cliente
-- [ ] Produtos (com fotos e subcategorias), categorias/subcategorias e estoque (`adjust_stock` + histórico)
+- [x] Produtos: lista (busca, situação, categoria, paginação), cadastro/edição, fotos (envio direto ao Storage, redução no navegador, capa, ordem, texto alternativo), subcategorias
+- [x] Categorias e subcategorias: criar, editar, ordenar, ocultar e remover (categoria só se vazia)
+- [x] Estoque: físico/reservado/disponível, filtros "estoque baixo" e "esgotados", ajuste com motivo e histórico por produto
 - [ ] Clientes
 - [ ] Gestão de equipe e papéis (proprietário)
 

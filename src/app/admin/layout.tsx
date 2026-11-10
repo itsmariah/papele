@@ -11,6 +11,9 @@ import { AdminNav, type AdminNavKey } from "./_components/admin-nav";
 const NAV: { key: AdminNavKey; permission: Permission }[] = [
   { key: "dashboard", permission: "orders.view" },
   { key: "orders", permission: "orders.view" },
+  { key: "products", permission: "catalog.view" },
+  { key: "categories", permission: "catalog.view" },
+  { key: "inventory", permission: "catalog.view" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

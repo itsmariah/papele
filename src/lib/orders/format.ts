@@ -44,3 +44,9 @@ export function formatStoreAddress(value: Json | null | undefined): string | nul
 export function isReservationActive(reservedUntil: Date | null): reservedUntil is Date {
   return reservedUntil !== null && reservedUntil.getTime() > Date.now();
 }
+
+/** Soma das reservas ainda no prazo (as vencidas já não seguram estoque). Só em código dinâmico. */
+export function sumActiveReservations(rows: { quantity: number; expires_at: string }[]): number {
+  const now = Date.now();
+  return rows.reduce((sum, r) => (new Date(r.expires_at).getTime() > now ? sum + r.quantity : sum), 0);
+}

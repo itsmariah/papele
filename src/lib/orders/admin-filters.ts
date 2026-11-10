@@ -40,3 +40,14 @@ export function adminOrdersHref(filters: Partial<AdminOrderFilters>) {
 
 /** Escapa curingas do ILIKE (% _ \) digitados na busca. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * Filtro `or()` do PostgREST buscando o termo em várias colunas (ILIKE).
+ * Caracteres que quebram a sintaxe ou viram curinga são removidos, e o valor vai
+ * entre aspas (aceita espaços). Retorna `null` se não sobrar termo.
+ */
+export function orIlike(columns: string[], term: string): string | null {
+  const clean = term.replace(/[%_\\",()*]/g, " ").replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  return columns.map((c) => `${c}.ilike."%${clean}%"`).join(",");
+}

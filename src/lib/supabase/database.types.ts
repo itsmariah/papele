@@ -625,6 +625,7 @@ export type Database = {
           description: string
           featured: boolean
           id: string
+          low_stock: boolean | null
           low_stock_threshold: number
           name: string
           price_cents: number
@@ -862,6 +863,10 @@ export type Database = {
           p_store_id: string
         }
         Returns: boolean
+      }
+      set_product_subcategories: {
+        Args: { p_product_id: string; p_subcategory_ids: string[] }
+        Returns: undefined
       }
       advance_order: {
         Args: {
