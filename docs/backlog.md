@@ -16,7 +16,8 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] RLS em todas as tabelas + `has_store_role()` + proteção do último proprietário
 - [x] Bucket `product-images` com limite de tamanho/formato
 - [x] Migration aplicada no projeto Supabase `papele` e tipos gerados (`npm run db:types`)
-- [ ] Testes de RLS (cliente não lê dados de outro cliente; atendente não edita produto; ninguém se auto-promove)
+- [x] Testes de RLS manuais: isolamento entre clientes, sem auto-promoção, sem escrita no catálogo
+- [ ] Automatizar os testes de RLS (incluir papéis atendente/gerente)
 
 ## Fase 3 — Catálogo
 - [ ] Listagem com paginação, busca (full-text pt) e filtro por categoria
@@ -25,9 +26,12 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Estados de carregamento/erro/vazio/sem estoque
 
 ## Fase 4 — Conta do cliente
-- [ ] Cadastro (nome, e-mail, WhatsApp, senha) + login + recuperação de senha
-- [ ] Endereços com ViaCEP (preenche e mantém editável; fallback manual)
-- [ ] Favoritos
+- [x] Cadastro (nome, e-mail, WhatsApp, senha + endereço completo) + login + recuperação de senha
+- [x] Endereços com ViaCEP (preenche e mantém editável; fallback manual), múltiplos endereços e padrão
+- [x] Favoritos (tabela + RLS + página; botão de favoritar entra no catálogo, Fase 3)
+- [x] Área do cliente: /conta (dados), /conta/enderecos, /conta/favoritos
+- [ ] Supabase: Site URL / Redirect URLs de produção e SMTP próprio antes do lançamento
+- [ ] Template de e-mail com `token_hash` (link funciona em qualquer aparelho)
 
 ## Fase 5 — Carrinho e pedidos
 - [ ] Carrinho (quantidades, remoção)
@@ -50,6 +54,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Indicadores por papel; avaliações e moderação
 
 ## Fase 9 — Qualidade e lançamento
+- [ ] Restringir o papel `developer` (preencher `DEVELOPER_DENIED` + espelhar no banco) e cadastrar o proprietário real
 - [ ] Testes, acessibilidade, responsividade, revisão de segurança, LGPD
 - [ ] Conteúdo real e publicação
 

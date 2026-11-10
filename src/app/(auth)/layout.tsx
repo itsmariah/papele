@@ -7,7 +7,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <Link href="/" className="mb-8 font-heading text-3xl font-semibold text-primary">
         {siteConfig.name}
       </Link>
-      <div className="w-full max-w-sm">{children}</div>
+      {children}
     </main>
   );
 }

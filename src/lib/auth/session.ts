@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentStore } from "@/lib/store";
+import { can, type Permission } from "./permissions";
 import { hasAtLeast, type StoreRole } from "./roles";
 
 /** Usuário autenticado (validado no servidor do Supabase) ou `null`. */
@@ -44,4 +45,12 @@ export async function requireStaff(minimum: StoreRole = "operator") {
   const role = await getStaffRole();
   if (!role || !hasAtLeast(role, minimum)) redirect("/");
   return { user, role };
+}
+
+/** Exige uma permissão específica do painel (ver src/lib/auth/permissions.ts). */
+export async function requirePermission(permission: Permission) {
+  const user = await requireUser("/admin");
+  const role = await getStaffRole();
+  if (!can(role, permission)) redirect("/admin");
+  return { user, role: role! };
 }

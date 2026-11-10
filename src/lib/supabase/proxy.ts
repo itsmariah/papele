@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getPublicEnv, isSupabaseConfigured } from "@/lib/env";
 
 /** Áreas que exigem login. A checagem aqui é apenas otimista (redireciona cedo). */
-const PROTECTED_PREFIXES = ["/conta", "/checkout", "/admin"];
+const PROTECTED_PREFIXES = ["/conta", "/checkout", "/admin", "/nova-senha"];
 
 /**
  * Renova a sessão do Supabase a cada requisição e redireciona visitantes

@@ -22,13 +22,18 @@ npm run dev             # http://localhost:3000
 
 Preencha o `.env.local` com a URL, a *publishable key* e a *secret key* exibidas por `npx supabase status`.
 
-### Tornar-se proprietário da loja
-Crie uma conta e rode no SQL Editor do Supabase Studio (http://127.0.0.1:54323):
+### Adicionar alguém à equipe
+Papéis: `operator` (Atendente), `manager` (Gerente), `owner` (Proprietário) e `developer`
+(Desenvolvimento — nível de proprietário durante o projeto; ver `src/lib/auth/permissions.ts`).
+
+A pessoa precisa ter criado a conta em `/cadastro`. Depois, no SQL Editor do Supabase,
+troque o e-mail e o papel. **Se aparecer "No rows returned" e nada mudar, o e-mail não foi encontrado.**
 
 ```sql
 insert into public.store_members (store_id, user_id, role)
 select '00000000-0000-4000-8000-000000000001', id, 'owner'
-from auth.users where email = 'voce@exemplo.com';
+from auth.users where email = 'email-da-pessoa@exemplo.com'
+returning user_id, role;  -- deve devolver 1 linha
 ```
 
 ## Estrutura

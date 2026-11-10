@@ -175,6 +175,32 @@ export type Database = {
         }
         Relationships: []
       }
+      favorites: {
+        Row: {
+          created_at: string
+          product_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favorites_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_images: {
         Row: {
           alt_text: string
@@ -423,10 +449,14 @@ export type Database = {
         Args: { r: Database["public"]["Enums"]["store_role"] }
         Returns: number
       }
+      set_default_address: {
+        Args: { p_address_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       product_status: "draft" | "active" | "archived"
-      store_role: "operator" | "manager" | "owner"
+      store_role: "operator" | "manager" | "owner" | "developer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -558,7 +588,7 @@ export const Constants = {
   public: {
     Enums: {
       product_status: ["draft", "active", "archived"],
-      store_role: ["operator", "manager", "owner"],
+      store_role: ["operator", "manager", "owner", "developer"],
     },
   },
 } as const
