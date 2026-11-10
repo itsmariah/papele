@@ -39,3 +39,8 @@ export function formatStoreAddress(value: Json | null | undefined): string | nul
   const lines = addressLines(value);
   return lines ? lines.slice(0, 2).join(" · ") : null;
 }
+
+/** A reserva de estoque do pedido ainda está no prazo? (só em código já dinâmico) */
+export function isReservationActive(reservedUntil: Date | null): reservedUntil is Date {
+  return reservedUntil !== null && reservedUntil.getTime() > Date.now();
+}

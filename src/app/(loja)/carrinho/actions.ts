@@ -3,6 +3,7 @@
 import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { MAX_CART_LINES, MAX_LINE_QUANTITY, readCart, writeCart } from "@/lib/cart/cookie";
+import { getAvailableStock } from "@/lib/inventory";
 import { getCurrentStore } from "@/lib/store";
 import { createPublicClient } from "@/lib/supabase/public";
 
@@ -10,17 +11,23 @@ const productIdSchema = z.uuid().transform((id) => id.toLowerCase());
 const quantitySchema = z.int().min(0).max(MAX_LINE_QUANTITY);
 const INVALID = { ok: false, error: "Produto ou quantidade inválidos." } as const;
 
-/** Estoque atual de um produto ativo da loja, ou `null` se não estiver à venda. */
-async function stockOf(productId: string) {
+/** IDs de `ids` que são produtos ativos desta loja (o store_id vem do servidor). */
+async function storeProductIds(ids: string[]) {
   const store = await getCurrentStore();
-  const { data } = await createPublicClient()
+  const { data, error } = await createPublicClient()
     .from("products")
-    .select("stock_quantity")
+    .select("id")
     .eq("store_id", store.id)
     .eq("status", "active")
-    .eq("id", productId)
-    .maybeSingle();
-  return data ? data.stock_quantity : null;
+    .in("id", ids);
+  if (error) throw new Error(`Falha ao consultar produtos: ${error.message}`);
+  return new Set(data.map((p) => p.id));
+}
+
+/** Disponível agora (descontadas reservas) de um produto ativo da loja, ou `null` se não estiver à venda. */
+async function stockOf(productId: string) {
+  const [ids, stock] = await Promise.all([storeProductIds([productId]), getAvailableStock([productId])]);
+  return ids.has(productId) ? (stock.get(productId) ?? 0) : null;
 }
 
 const unitsLabel = (n: number) => (n === 1 ? "1 unidade" : `${n} unidades`);
@@ -89,16 +96,14 @@ export async function removeFromCartAction(productId: string): Promise<ActionRes
 export async function fixCartAction(): Promise<ActionResult> {
   const cart = await readCart();
   if (cart.length === 0) return { ok: true };
-  const store = await getCurrentStore();
-  const { data, error } = await createPublicClient()
-    .from("products")
-    .select("id, stock_quantity")
-    .eq("store_id", store.id)
-    .eq("status", "active")
-    .in("id", cart.map((l) => l.productId));
-  if (error) return { ok: false, error: "Não foi possível atualizar o carrinho. Tente novamente." };
-
-  const stock = new Map(data.map((p) => [p.id, p.stock_quantity]));
+  const ids = cart.map((l) => l.productId);
+  let stock: Map<string, number>;
+  try {
+    const [valid, available] = await Promise.all([storeProductIds(ids), getAvailableStock(ids)]);
+    stock = new Map([...available].filter(([id]) => valid.has(id)));
+  } catch {
+    return { ok: false, error: "Não foi possível atualizar o carrinho. Tente novamente." };
+  }
   await writeCart(cart.map((l) => ({ ...l, quantity: Math.min(l.quantity, Math.max(stock.get(l.productId) ?? 0, 0)) })));
   return { ok: true, message: "Carrinho atualizado com o estoque atual." };
 }

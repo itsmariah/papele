@@ -218,6 +218,111 @@ export type Database = {
           },
         ]
       }
+      inventory_movements: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: number
+          note: string | null
+          order_id: string | null
+          product_id: string
+          quantity_delta: number
+          reason: Database["public"]["Enums"]["inventory_reason"]
+          stock_after: number
+          store_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          order_id?: string | null
+          product_id: string
+          quantity_delta: number
+          reason: Database["public"]["Enums"]["inventory_reason"]
+          stock_after: number
+          store_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          order_id?: string | null
+          product_id?: string
+          quantity_delta?: number
+          reason?: Database["public"]["Enums"]["inventory_reason"]
+          stock_after?: number
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_movements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_reservations: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          order_id: string
+          product_id: string
+          quantity: number
+          resolved_at: string | null
+          status: Database["public"]["Enums"]["reservation_status"]
+          store_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          order_id: string
+          product_id: string
+          quantity: number
+          resolved_at?: string | null
+          status?: Database["public"]["Enums"]["reservation_status"]
+          store_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          order_id?: string
+          product_id?: string
+          quantity?: number
+          resolved_at?: string | null
+          status?: Database["public"]["Enums"]["reservation_status"]
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_reservations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_reservations_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           id: string
@@ -313,6 +418,7 @@ export type Database = {
           fulfillment: Database["public"]["Enums"]["fulfillment_method"]
           id: string
           number: number
+          reserved_until: string | null
           status: Database["public"]["Enums"]["order_status"]
           store_id: string
           subtotal_cents: number
@@ -333,6 +439,7 @@ export type Database = {
           fulfillment: Database["public"]["Enums"]["fulfillment_method"]
           id?: string
           number?: never
+          reserved_until?: string | null
           status?: Database["public"]["Enums"]["order_status"]
           store_id: string
           subtotal_cents: number
@@ -353,6 +460,7 @@ export type Database = {
           fulfillment?: Database["public"]["Enums"]["fulfillment_method"]
           id?: string
           number?: never
+          reserved_until?: string | null
           status?: Database["public"]["Enums"]["order_status"]
           store_id?: string
           subtotal_cents?: number
@@ -648,6 +756,22 @@ export type Database = {
         }
         Returns: boolean
       }
+      adjust_stock: {
+        Args: { p_delta: number; p_note?: string; p_product_id: string }
+        Returns: number
+      }
+      available_stock: {
+        Args: { p_product_ids: string[] }
+        Returns: { available: number; product_id: string }[]
+      }
+      cancel_order: {
+        Args: { p_note?: string; p_order_id: string }
+        Returns: Database["public"]["Enums"]["order_status"]
+      }
+      confirm_order: {
+        Args: { p_order_id: string }
+        Returns: Database["public"]["Enums"]["order_status"]
+      }
       create_order: {
         Args: {
           p_address_id?: string
@@ -658,6 +782,7 @@ export type Database = {
         }
         Returns: { new_order_id: string; new_order_number: number }[]
       }
+      expire_reservations: { Args: never; Returns: number }
       immutable_unaccent: { Args: { value: string }; Returns: string }
       normalize_place: { Args: { value: string }; Returns: string }
       role_rank: {
@@ -671,6 +796,7 @@ export type Database = {
     }
     Enums: {
       fulfillment_method: "delivery" | "pickup"
+      inventory_reason: "initial" | "order_confirmed" | "order_cancelled" | "adjustment"
       order_status:
         | "awaiting_confirmation"
         | "confirmed"
@@ -680,6 +806,7 @@ export type Database = {
         | "completed"
         | "cancelled"
       product_status: "draft" | "active" | "archived"
+      reservation_status: "active" | "consumed" | "released" | "expired"
       store_role: "operator" | "manager" | "owner" | "developer"
     }
     CompositeTypes: {
@@ -812,6 +939,7 @@ export const Constants = {
   public: {
     Enums: {
       fulfillment_method: ["delivery", "pickup"],
+      inventory_reason: ["initial", "order_confirmed", "order_cancelled", "adjustment"],
       order_status: [
         "awaiting_confirmation",
         "confirmed",
@@ -822,6 +950,7 @@ export const Constants = {
         "cancelled",
       ],
       product_status: ["draft", "active", "archived"],
+      reservation_status: ["active", "consumed", "released", "expired"],
       store_role: ["operator", "manager", "owner", "developer"],
     },
   },

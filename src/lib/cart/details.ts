@@ -2,6 +2,7 @@ import "server-only";
 import { getCurrentStore } from "@/lib/store";
 import { createPublicClient, productImageUrl } from "@/lib/supabase/public";
 import type { ProductImage } from "@/lib/catalog/queries";
+import { getAvailableStock } from "@/lib/inventory";
 import { readCart, type CartLine } from "./cookie";
 
 export type CartIssue = "unavailable" | "out_of_stock" | "insufficient_stock";
@@ -33,14 +34,18 @@ export async function getCartDetails(lines?: CartLine[]): Promise<CartDetails> {
   if (cart.length === 0) return { items: [], subtotalCents: 0, itemCount: 0, hasIssues: false };
 
   const store = await getCurrentStore();
-  const { data, error } = await createPublicClient()
-    .from("products")
-    .select("id, name, slug, price_cents, stock_quantity, product_images(storage_path, alt_text, position)")
-    .eq("store_id", store.id)
-    .eq("status", "active")
-    .in("id", cart.map((l) => l.productId))
-    .order("position", { referencedTable: "product_images" })
-    .limit(1, { referencedTable: "product_images" });
+  const ids = cart.map((l) => l.productId);
+  const [{ data, error }, availableStock] = await Promise.all([
+    createPublicClient()
+      .from("products")
+      .select("id, name, slug, price_cents, product_images(storage_path, alt_text, position)")
+      .eq("store_id", store.id)
+      .eq("status", "active")
+      .in("id", ids)
+      .order("position", { referencedTable: "product_images" })
+      .limit(1, { referencedTable: "product_images" }),
+    getAvailableStock(ids),
+  ]);
   if (error) throw new Error(`Falha ao carregar o carrinho: ${error.message}`);
 
   const products = new Map(data.map((p) => [p.id, p]));
@@ -59,8 +64,8 @@ export async function getCartDetails(lines?: CartLine[]): Promise<CartDetails> {
         issue: "unavailable",
       };
     }
-    // Fase 6: descontar reservas ativas do estoque físico.
-    const stock = p.stock_quantity;
+    // Disponível = estoque físico − reservas de pedidos ainda não confirmados.
+    const stock = availableStock.get(p.id) ?? 0;
     const issue: CartIssue | null =
       stock <= 0 ? "out_of_stock" : stock < line.quantity ? "insufficient_stock" : null;
     const img = p.product_images[0];

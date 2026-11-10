@@ -7,7 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { formatCents } from "@/lib/format";
-import { addressLines, formatStoreAddress } from "@/lib/orders/format";
+import { addressLines, formatStoreAddress, isReservationActive } from "@/lib/orders/format";
 import { FULFILLMENT_LABELS } from "@/lib/orders/labels";
 import { orderWhatsAppText, whatsAppUrl } from "@/lib/orders/whatsapp";
 import { getOrigin } from "@/lib/request";
@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "America/Fortaleza" });
+const timeFormat = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Fortaleza" });
 
 export default async function OrderPage({ params, searchParams }: Props) {
   const { numero } = await params;
@@ -34,7 +35,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const { data: order } = await supabase
     .from("orders")
     .select(
-      "number, status, fulfillment, customer_name, delivery_address, subtotal_cents, delivery_fee_cents, discount_cents, total_cents, customer_notes, created_at, store_id, order_items(product_name, quantity, unit_price_cents, line_total_cents)",
+      "number, status, fulfillment, customer_name, delivery_address, subtotal_cents, delivery_fee_cents, discount_cents, total_cents, customer_notes, created_at, reserved_until, store_id, order_items(product_name, quantity, unit_price_cents, line_total_cents)",
     )
     .eq("number", Number(numero))
     .eq("user_id", user.id)
@@ -75,6 +76,9 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const awaiting = order.status === "awaiting_confirmation";
   const delivery = addressLines(order.delivery_address);
   const pickup = formatStoreAddress(settings?.address);
+  // A página já é dinâmica (sessão lida acima), então ler o relógio aqui é seguro.
+  const reservedUntil = order.reserved_until ? new Date(order.reserved_until) : null;
+  const reservationActive = awaiting && isReservationActive(reservedUntil);
 
   return (
     <div className="space-y-6">
@@ -99,6 +103,14 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </div>
         <OrderStatusBadge status={order.status} className="text-sm" />
       </div>
+
+      {awaiting && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {reservationActive
+            ? `Separamos seus itens até ${timeFormat.format(reservedUntil as Date)}. Envie o pedido pelo WhatsApp para a loja confirmar.`
+            : "O prazo de reserva dos itens terminou, mas seu pedido continua valendo: a loja confirma conforme o estoque disponível."}
+        </p>
+      )}
 
       {awaiting &&
         (whatsapp ? (

@@ -44,18 +44,23 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Cadastrar bairros/taxas reais e o WhatsApp da loja (hoje: `supabase/sample-delivery-zones.sql`)
 
 ## Fase 6 — Estoque
-- [ ] inventory_movements e inventory_reservations
-- [ ] Reserva atômica de 20 min (função SQL com `select ... for update`)
-- [ ] Confirmação, cancelamento e expiração idempotentes (job agendado)
+- [x] inventory_movements e inventory_reservations (+ `stock_quantity` só muda por função, com histórico)
+- [x] Reserva atômica no `create_order` (prazo em `store_settings.reservation_minutes`, padrão 20 min)
+- [x] `confirm_order`, `cancel_order`, `adjust_stock` e `expire_reservations` idempotentes; job pg_cron a cada minuto
+- [x] Carrinho/checkout usam o estoque disponível (`available_stock`: físico − reservas)
+- [ ] Vitrine (cache de 1h) ainda mostra o estoque físico; revalidar `catalog` ao confirmar/cancelar/ajustar (Fase 7)
 
 ## Fase 7 — Painel administrativo
-- [ ] Pedidos (status, observações internas), produtos, categorias, clientes, estoque
+- [ ] Pedidos (confirmar/cancelar via funções da Fase 6, demais status, observações internas), produtos, categorias, clientes, estoque
 - [ ] Gestão de equipe e papéis (proprietário)
 
 ## Fase 8 — Campanhas e relatórios
 - [ ] Cupons, promoções por produto, descontos gerais
 - [ ] Regras de frete além do bairro (frete grátis acima de X, prioridade entre regras)
 - [ ] Indicadores por papel; avaliações e moderação
+
+## Futuro
+- [ ] Pagamento online no próprio site (por enquanto o pedido é finalizado pelo WhatsApp)
 
 ## Fase 9 — Qualidade e lançamento
 - [ ] Restringir o papel `developer` (preencher `DEVELOPER_DENIED` + espelhar no banco) e cadastrar o proprietário real
@@ -69,7 +74,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Acumulação de cupom × promoção × desconto geral
 - [ ] Horário comercial: só informa ou bloqueia pedidos?
 - [x] Lista de status do pedido: aguardando confirmação → confirmado → em preparo → pronto para retirada / saiu para entrega → concluído; cancelado antes de concluído (transições validadas na Fase 7)
-- [ ] O que acontece quando a reserva de 20 min expira
+- [x] Reserva expirada: libera o estoque, mas o pedido segue "aguardando confirmação"; a equipe ainda pode confirmar se houver estoque
 - [ ] Quem pode avaliar e como moderar
 - [ ] CEPs incompletos / bairros com nomes divergentes
 - [ ] Quem da equipe terá cada papel
