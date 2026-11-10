@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Heart, ShoppingCart, User } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { cartItemCount } from "@/lib/cart/cookie";
 
 export function SiteHeader() {
   return (
@@ -23,12 +25,33 @@ export function SiteHeader() {
           <IconLink href="/conta" label="Minha conta">
             <User className="size-5" />
           </IconLink>
-          <IconLink href="/carrinho" label="Carrinho">
-            <ShoppingCart className="size-5" />
-          </IconLink>
+          <Suspense fallback={<CartLink count={0} />}>
+            <CartBadge />
+          </Suspense>
         </div>
       </div>
     </header>
+  );
+}
+
+/** Lê o cookie do carrinho, por isso fica num Suspense próprio. */
+async function CartBadge() {
+  return <CartLink count={await cartItemCount()} />;
+}
+
+function CartLink({ count }: { count: number }) {
+  const label = count > 0 ? `Carrinho, ${count} ${count === 1 ? "item" : "itens"}` : "Carrinho";
+  return (
+    <IconLink href="/carrinho" label={label}>
+      <span className="relative">
+        <ShoppingCart className="size-5" />
+        {count > 0 && (
+          <span className="absolute -top-2 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+            {count > 99 ? "99+" : count}
+          </span>
+        )}
+      </span>
+    </IconLink>
   );
 }
 

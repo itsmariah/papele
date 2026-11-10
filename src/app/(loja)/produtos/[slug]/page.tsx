@@ -10,6 +10,7 @@ import { catalogHref } from "@/lib/catalog/params";
 import { getProduct, getRelatedProducts, type ProductDetail } from "@/lib/catalog/queries";
 import { formatCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { AddToCart } from "./add-to-cart";
 import { FavoriteButton } from "./favorite-button";
 import { ProductGallery } from "./product-gallery";
 
@@ -65,7 +66,8 @@ async function ProductContent({ params }: { params: Params }) {
             </p>
           )}
 
-          {/* Fase 5: seletor de quantidade e "Adicionar ao carrinho". */}
+          <AddToCart productId={product.id} soldOut={soldOut} />
+
           <div className="flex flex-wrap gap-3">
             <Suspense
               fallback={

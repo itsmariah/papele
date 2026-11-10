@@ -36,10 +36,12 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Template de e-mail com `token_hash` (link funciona em qualquer aparelho)
 
 ## Fase 5 — Carrinho e pedidos
-- [ ] Carrinho (quantidades, remoção)
-- [ ] Checkout: entrega × retirada; frete calculado no servidor
-- [ ] Tabelas orders / order_items com snapshots
-- [ ] Criação do pedido (`aguardando_confirmacao`) → link do WhatsApp gerado a partir do pedido salvo
+- [x] Carrinho em cookie (visitante pode montar; login só no checkout), quantidades, remoção, ajuste ao estoque
+- [x] Checkout: entrega × retirada; frete por bairro (`delivery_zones`) calculado no servidor
+- [x] Tabelas orders / order_items / order_status_history com snapshots + RLS
+- [x] Criação do pedido via `create_order` (`awaiting_confirmation`) → link do WhatsApp gerado a partir do pedido salvo
+- [x] Área do cliente: /conta/pedidos e detalhe do pedido
+- [ ] Cadastrar bairros/taxas reais e o WhatsApp da loja (hoje: `supabase/sample-delivery-zones.sql`)
 
 ## Fase 6 — Estoque
 - [ ] inventory_movements e inventory_reservations
@@ -52,7 +54,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 
 ## Fase 8 — Campanhas e relatórios
 - [ ] Cupons, promoções por produto, descontos gerais
-- [ ] Zonas/regras de frete
+- [ ] Regras de frete além do bairro (frete grátis acima de X, prioridade entre regras)
 - [ ] Indicadores por papel; avaliações e moderação
 
 ## Fase 9 — Qualidade e lançamento
@@ -63,10 +65,10 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 ## Decisões pendentes (spec §15) — confirmar com a loja
 - [ ] Fonte, paleta completa, domínio, INPI
 - [ ] Endereço e WhatsApp comercial
-- [ ] Tarifas reais por bairro e prioridade entre regras de frete
+- [ ] Tarifas reais por bairro (modelo decidido: tabela por bairro) e prioridade entre regras de frete
 - [ ] Acumulação de cupom × promoção × desconto geral
 - [ ] Horário comercial: só informa ou bloqueia pedidos?
-- [ ] Lista de status do pedido e transições
+- [x] Lista de status do pedido: aguardando confirmação → confirmado → em preparo → pronto para retirada / saiu para entrega → concluído; cancelado antes de concluído (transições validadas na Fase 7)
 - [ ] O que acontece quando a reserva de 20 min expira
 - [ ] Quem pode avaliar e como moderar
 - [ ] CEPs incompletos / bairros com nomes divergentes

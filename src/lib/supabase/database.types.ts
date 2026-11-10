@@ -175,6 +175,208 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_zones: {
+        Row: {
+          active: boolean
+          city: string
+          city_key: string | null
+          created_at: string
+          fee_cents: number
+          id: string
+          neighborhood: string
+          neighborhood_key: string | null
+          store_id: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          city: string
+          created_at?: string
+          fee_cents: number
+          id?: string
+          neighborhood: string
+          store_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          city?: string
+          created_at?: string
+          fee_cents?: number
+          id?: string
+          neighborhood?: string
+          store_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_zones_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_items: {
+        Row: {
+          id: string
+          line_total_cents: number | null
+          order_id: string
+          product_id: string | null
+          product_name: string
+          product_sku: string | null
+          quantity: number
+          unit_price_cents: number
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          product_id?: string | null
+          product_name: string
+          product_sku?: string | null
+          quantity: number
+          unit_price_cents: number
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          product_id?: string | null
+          product_name?: string
+          product_sku?: string | null
+          quantity?: number
+          unit_price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_status_history: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          id: number
+          note: string | null
+          order_id: string
+          status: Database["public"]["Enums"]["order_status"]
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          order_id: string
+          status: Database["public"]["Enums"]["order_status"]
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          order_id?: string
+          status?: Database["public"]["Enums"]["order_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_status_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          created_at: string
+          customer_email: string
+          customer_name: string
+          customer_notes: string | null
+          customer_phone: string
+          delivery_address: Json | null
+          delivery_fee_cents: number
+          delivery_zone_id: string | null
+          discount_cents: number
+          fulfillment: Database["public"]["Enums"]["fulfillment_method"]
+          id: string
+          number: number
+          status: Database["public"]["Enums"]["order_status"]
+          store_id: string
+          subtotal_cents: number
+          total_cents: number
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          customer_email: string
+          customer_name: string
+          customer_notes?: string | null
+          customer_phone: string
+          delivery_address?: Json | null
+          delivery_fee_cents?: number
+          delivery_zone_id?: string | null
+          discount_cents?: number
+          fulfillment: Database["public"]["Enums"]["fulfillment_method"]
+          id?: string
+          number?: never
+          status?: Database["public"]["Enums"]["order_status"]
+          store_id: string
+          subtotal_cents: number
+          total_cents: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_email?: string
+          customer_name?: string
+          customer_notes?: string | null
+          customer_phone?: string
+          delivery_address?: Json | null
+          delivery_fee_cents?: number
+          delivery_zone_id?: string | null
+          discount_cents?: number
+          fulfillment?: Database["public"]["Enums"]["fulfillment_method"]
+          id?: string
+          number?: never
+          status?: Database["public"]["Enums"]["order_status"]
+          store_id?: string
+          subtotal_cents?: number
+          total_cents?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_delivery_zone_id_fkey"
+            columns: ["delivery_zone_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_zones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       favorites: {
         Row: {
           created_at: string
@@ -446,7 +648,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      create_order: {
+        Args: {
+          p_address_id?: string
+          p_fulfillment: Database["public"]["Enums"]["fulfillment_method"]
+          p_items: Json
+          p_notes?: string
+          p_store_id: string
+        }
+        Returns: { new_order_id: string; new_order_number: number }[]
+      }
       immutable_unaccent: { Args: { value: string }; Returns: string }
+      normalize_place: { Args: { value: string }; Returns: string }
       role_rank: {
         Args: { r: Database["public"]["Enums"]["store_role"] }
         Returns: number
@@ -457,6 +670,15 @@ export type Database = {
       }
     }
     Enums: {
+      fulfillment_method: "delivery" | "pickup"
+      order_status:
+        | "awaiting_confirmation"
+        | "confirmed"
+        | "preparing"
+        | "ready_for_pickup"
+        | "out_for_delivery"
+        | "completed"
+        | "cancelled"
       product_status: "draft" | "active" | "archived"
       store_role: "operator" | "manager" | "owner" | "developer"
     }
@@ -589,6 +811,16 @@ export const Constants = {
   },
   public: {
     Enums: {
+      fulfillment_method: ["delivery", "pickup"],
+      order_status: [
+        "awaiting_confirmation",
+        "confirmed",
+        "preparing",
+        "ready_for_pickup",
+        "out_for_delivery",
+        "completed",
+        "cancelled",
+      ],
       product_status: ["draft", "active", "archived"],
       store_role: ["operator", "manager", "owner", "developer"],
     },

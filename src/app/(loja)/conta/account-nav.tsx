@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Heart, MapPin, Package, User } from "lucide-react";
@@ -9,22 +10,30 @@ const LINKS = [
   { href: "/conta", label: "Meus dados", icon: User },
   { href: "/conta/enderecos", label: "Endereços", icon: MapPin },
   { href: "/conta/favoritos", label: "Favoritos", icon: Heart },
-  { href: "/conta/pedidos", label: "Pedidos", icon: Package, soon: true },
+  { href: "/conta/pedidos", label: "Pedidos", icon: Package },
 ];
 
+/**
+ * O pathname só existe na requisição (rotas dinâmicas como /conta/pedidos/[numero]),
+ * então o item ativo é marcado dentro de um Suspense; o fallback mostra os links sem destaque.
+ */
 export function AccountNav() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<NavLinks pathname={null} />}>
+      <ActiveNav />
+    </Suspense>
+  );
+}
+
+function ActiveNav() {
+  return <NavLinks pathname={usePathname()} />;
+}
+
+function NavLinks({ pathname }: { pathname: string | null }) {
   return (
     <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Minha conta">
-      {LINKS.map(({ href, label, icon: Icon, soon }) => {
-        const active = pathname === href;
-        if (soon) {
-          return (
-            <span key={href} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap text-muted-foreground/60">
-              <Icon className="size-4" /> {label} <span className="text-xs">(em breve)</span>
-            </span>
-          );
-        }
+      {LINKS.map(({ href, label, icon: Icon }) => {
+        const active = pathname !== null && (href === "/conta" ? pathname === href : pathname.startsWith(href));
         return (
           <Link
             key={href}
