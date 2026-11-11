@@ -80,7 +80,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 
 ## Decisões pendentes (spec §15) — confirmar com a loja
 - [ ] Fonte, paleta completa, domínio, INPI
-- [ ] Endereço e WhatsApp comercial
+- [ ] Endereço e WhatsApp comercial — endereço hoje é FICTÍCIO ("Rua das Papoulas, 123…"); o real é editado em Painel → Loja
 - [ ] Tarifas reais por bairro (modelo decidido: tabela por bairro) e prioridade entre regras de frete
 - [ ] Acumulação de cupom × promoção × desconto geral
 - [ ] Horário comercial: só informa ou bloqueia pedidos?

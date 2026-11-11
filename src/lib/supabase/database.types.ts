@@ -748,7 +748,7 @@ export type Database = {
       }
       store_settings: {
         Row: {
-          address: Json
+          address: string
           business_hours: Json
           contact_email: string | null
           reservation_minutes: number
@@ -757,7 +757,7 @@ export type Database = {
           whatsapp_number: string | null
         }
         Insert: {
-          address?: Json
+          address?: string
           business_hours?: Json
           contact_email?: string | null
           reservation_minutes?: number
@@ -766,7 +766,7 @@ export type Database = {
           whatsapp_number?: string | null
         }
         Update: {
-          address?: Json
+          address?: string
           business_hours?: Json
           contact_email?: string | null
           reservation_minutes?: number

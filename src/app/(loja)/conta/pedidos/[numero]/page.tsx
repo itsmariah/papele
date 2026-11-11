@@ -160,7 +160,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
               ))}
             </address>
           ) : (
-            <p className="flex gap-2 text-muted-foreground">
+            <p className="flex gap-2 whitespace-pre-line text-muted-foreground">
               <Store className="size-4 shrink-0" aria-hidden /> {pickup ?? "Endereço informado pela loja no WhatsApp."}
             </p>
           )}

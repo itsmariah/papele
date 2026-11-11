@@ -82,7 +82,7 @@ function fail(what: string, error: { message: string }): never {
 }
 
 /** store_id resolvido no servidor a partir do STORE_SLUG (nunca do navegador). */
-async function getStoreId(): Promise<string> {
+export async function getStoreId(): Promise<string> {
   "use cache";
   cacheLife("days");
   cacheTag("store");

@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { PenLine } from "lucide-react";
+import { Suspense } from "react";
+import { MapPin, PenLine } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { getStoreAddress } from "@/lib/store-settings";
 import { SocialLinks } from "./social-links";
 
 export function SiteFooter() {
@@ -35,12 +37,29 @@ export function SiteFooter() {
               </li>
             ))}
           </ul>
+          <Suspense fallback={null}>
+            <StoreAddress />
+          </Suspense>
         </div>
       </div>
       <p className="border-t px-4 py-5 text-center text-xs text-muted-foreground">
         © {siteConfig.name} · Pedidos finalizados pelo WhatsApp
       </p>
     </footer>
+  );
+}
+
+async function StoreAddress() {
+  const address = await getStoreAddress();
+  if (!address) return null;
+  return (
+    <>
+      <p className="mt-4 font-semibold">Endereço</p>
+      <address className="mt-2 flex gap-1.5 whitespace-pre-line text-muted-foreground not-italic">
+        <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
+        {address}
+      </address>
+    </>
   );
 }
 

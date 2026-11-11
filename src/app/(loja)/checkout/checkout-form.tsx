@@ -208,7 +208,7 @@ function Choice({
       <Icon className={cn("mt-0.5 size-5 shrink-0", checked ? "text-primary" : "text-muted-foreground")} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium">{title}</span>
-        <span className="text-sm text-muted-foreground">{description}</span>
+        <span className="text-sm whitespace-pre-line text-muted-foreground">{description}</span>
       </span>
       {aside && <span className="shrink-0 self-center">{aside}</span>}
     </label>

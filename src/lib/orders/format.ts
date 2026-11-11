@@ -34,10 +34,12 @@ export function addressLines(value: Json | null | undefined): string[] | null {
   return lines.filter(Boolean);
 }
 
-/** Endereço da loja (store_settings.address) em uma linha, ou `null` se ainda não configurado. */
+/** Endereço da loja (store_settings.address, texto livre do painel), ou `null` se ainda não configurado. */
 export function formatStoreAddress(value: Json | null | undefined): string | null {
+  if (typeof value === "string") return value.trim() || null;
+  // Formato antigo (jsonb), antes da migration 20261110000008.
   const lines = addressLines(value);
-  return lines ? lines.slice(0, 2).join(" · ") : null;
+  return lines ? lines.slice(0, 2).join(" — ") : null;
 }
 
 /** A reserva de estoque do pedido ainda está no prazo? (só em código já dinâmico) */

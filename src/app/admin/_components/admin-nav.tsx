@@ -3,10 +3,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, FolderTree, LayoutDashboard, Package, ShieldCheck, Tag, Users, type LucideIcon } from "lucide-react";
+import { Boxes, FolderTree, LayoutDashboard, Package, ShieldCheck, Store, Tag, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type AdminNavKey = "dashboard" | "orders" | "products" | "categories" | "inventory" | "customers" | "team";
+export type AdminNavKey = "dashboard" | "orders" | "products" | "categories" | "inventory" | "customers" | "team" | "store";
 
 const ITEMS: Record<AdminNavKey, { href: string; label: string; icon: LucideIcon }> = {
   dashboard: { href: "/admin", label: "Visão geral", icon: LayoutDashboard },
@@ -16,6 +16,7 @@ const ITEMS: Record<AdminNavKey, { href: string; label: string; icon: LucideIcon
   inventory: { href: "/admin/estoque", label: "Estoque", icon: Boxes },
   customers: { href: "/admin/clientes", label: "Clientes", icon: Users },
   team: { href: "/admin/equipe", label: "Equipe", icon: ShieldCheck },
+  store: { href: "/admin/loja", label: "Loja", icon: Store },
 };
 
 /** Os itens visíveis já vêm filtrados pelo papel (servidor). Esconder link não é segurança: cada página revalida. */
