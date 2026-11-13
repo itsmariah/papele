@@ -1,8 +1,8 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { get, useFormContext } from "react-hook-form";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -24,21 +24,46 @@ export function TextField({ name, label, description, mask, className, ...inputP
   const id = useId();
   const error = (get(formState.errors, name) as { message?: string } | undefined)?.message;
   const registration = register(name);
+  const isPassword = inputProps.type === "password";
+  const [showPassword, setShowPassword] = useState(false);
+
+  const input = (
+    <Input
+      id={id}
+      aria-invalid={Boolean(error)}
+      aria-describedby={description ? `${id}-desc` : undefined}
+      {...inputProps}
+      {...registration}
+      type={isPassword && showPassword ? "text" : inputProps.type}
+      className={isPassword ? "pr-10" : undefined}
+      onChange={(e) => {
+        if (mask) e.target.value = mask(e.target.value);
+        return registration.onChange(e);
+      }}
+    />
+  );
 
   return (
     <Field data-invalid={Boolean(error)} className={className}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        aria-invalid={Boolean(error)}
-        aria-describedby={description ? `${id}-desc` : undefined}
-        {...inputProps}
-        {...registration}
-        onChange={(e) => {
-          if (mask) e.target.value = mask(e.target.value);
-          return registration.onChange(e);
-        }}
-      />
+      {isPassword ? (
+        <div className="relative">
+          {input}
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-controls={id}
+            aria-pressed={showPassword}
+            aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+            title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+            className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground"
+          >
+            {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       {description && !error && <FieldDescription id={`${id}-desc`}>{description}</FieldDescription>}
       <FieldError>{error}</FieldError>
     </Field>

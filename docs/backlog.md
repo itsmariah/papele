@@ -29,6 +29,9 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Landing com identidade de papelaria, modo claro/escuro, animações leves (respeitam "reduzir movimento")
 - [x] Paginação numerada no catálogo, nos pedidos do cliente e nos pedidos do painel
 - [x] Acessibilidade: pular para o conteúdo, foco visível no TAB, menu mobile acessível, rótulos para leitor de tela
+- [x] Mostrar/ocultar senha em todos os campos de senha (`TextField` com `type="password"`)
+- [x] Botão "voltar ao topo" flutuante e arrastável (gruda na lateral mais próxima; posição salva no aparelho)
+- [ ] Versão em inglês (textos da interface + conteúdo editável) — abordagem em discussão
 - [ ] Preencher links reais de Instagram/WhatsApp/e-mail em `src/config/site.ts`
 - [x] Visual scrapbook: cards com etiqueta de preço/adesivo/carimbo, categorias em divisórias, faixa washi, títulos com rabisco, polaroid na página do produto, rodapé de papel rasgado
 - [x] Catálogo fictício com ilustrações (`scripts/sample-catalog.mjs`, sku `EX-*`; `--remove` apaga)
