@@ -145,7 +145,7 @@ docs/backlog.md           # roadmap e decisões pendentes
 
 `stores` → `store_settings` (1:1) · `stores` → `store_members` (1:N, papel da equipe) · `profiles` → `customer_addresses` (1:N) · `profiles` → `favorites` (N:N com `products`) · `categories` → `products` (1:N) · `categories` → `subcategories` (1:N) · `products` ↔ `subcategories` (N:N via `product_subcategories`) · `products` → `product_images` (1:N) · `stores` → `delivery_zones` (1:N) · `orders` → `order_items` (1:N, snapshot) · `orders` → `order_status_history` (1:N) · `orders` → `order_internal_notes` (1:N) · `orders` → `inventory_reservations` (1:N) · `products` → `inventory_movements` (1:N) · `audit_logs`.
 
-Funções principais: `create_order`, `confirm_order`, `cancel_order`, `advance_order`, `adjust_stock`, `expire_reservations`, `available_stock`, `set_product_subcategories`, `staff_customers`, `staff_team`, `save_store_member`, `remove_store_member`, `has_store_role`.
+Funções principais: `create_order`, `current_price_cents` (preço vigente, com promoção), `confirm_order`, `cancel_order`, `advance_order`, `adjust_stock`, `expire_reservations`, `available_stock`, `set_product_subcategories`, `staff_customers`, `staff_team`, `save_store_member`, `remove_store_member`, `has_store_role`.
 
 ## Segurança
 

@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ChevronRight, Heart, MessageCircle, Store, Truck } from "lucide-react";
-import { AvailabilityBadge, ProductGrid, ProductGridSkeleton } from "@/components/catalog/product-card";
+import { AvailabilityBadge, discountPercent, Price, ProductGrid, ProductGridSkeleton } from "@/components/catalog/product-card";
 import { SectionTitle, Sparkle } from "@/components/decor/doodles";
 import { Button } from "@/components/ui/button";
 import { getUser } from "@/lib/auth/session";
 import { catalogHref } from "@/lib/catalog/params";
 import { getCachedProduct, getProduct, getRelatedProducts, type ProductDetail } from "@/lib/catalog/queries";
-import { formatCents } from "@/lib/format";
+import { formatCents, formatDayMonth } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { AddToCart } from "./add-to-cart";
 import { FavoriteButton } from "./favorite-button";
@@ -80,10 +80,22 @@ async function ProductContent({ params }: { params: Params }) {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <p className="price-tag py-1.5! pr-4! pl-7! font-heading text-3xl font-semibold">{formatCents(product.priceCents)}</p>
+          <div className="flex flex-wrap items-end gap-4">
+            <Price
+              priceCents={product.priceCents}
+              regularPriceCents={product.regularPriceCents}
+              tagClassName="py-1.5! pr-4! pl-7! text-3xl"
+              className="[&>s]:text-base"
+            />
             <AvailabilityBadge availability={product.availability} className="text-sm" />
           </div>
+          {product.regularPriceCents !== null && (
+            <p className="-mt-3 text-sm font-medium text-primary">
+              Promoção: {discountPercent(product.priceCents, product.regularPriceCents)}% de desconto
+              {/* O fim salvo é a meia-noite seguinte ao último dia. */}
+              {product.saleEndsAt && ` · até ${formatDayMonth(new Date(Date.parse(product.saleEndsAt) - 1))}`}
+            </p>
+          )}
 
           {soldOut && (
             <p className="text-sm text-muted-foreground">

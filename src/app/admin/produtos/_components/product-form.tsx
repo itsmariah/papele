@@ -77,6 +77,18 @@ export function ProductForm({
           <TextAreaField name="description" label="Descrição" rows={5} maxLength={5000} />
         </Section>
 
+        <Section title="Promoção">
+          <p className="-mt-1 text-sm text-muted-foreground">
+            Opcional. Na loja aparece o preço normal riscado e o promocional. Sem datas, vale até você apagar o preço
+            promocional.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <TextField name="salePrice" label="Preço promocional (R$)" inputMode="decimal" placeholder="9,90" />
+            <TextField name="saleStart" label="Começa em" type="date" description="Vazio = já vale." />
+            <TextField name="saleEnd" label="Termina em" type="date" description="Inclui o dia todo." />
+          </div>
+        </Section>
+
         <Section title="Categoria">
           <CategoryFields categories={categories} subcategories={subcategories} />
         </Section>

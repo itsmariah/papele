@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
+import { currentPrice, PRICE_COLUMNS } from "@/lib/catalog/pricing";
 import { formatCents } from "@/lib/format";
 import { orIlike } from "@/lib/orders/admin-filters";
 import { getCurrentStore } from "@/lib/store";
@@ -56,7 +57,7 @@ export default async function AdminProductsPage({ searchParams }: Props) {
   let query = supabase
     .from("products")
     .select(
-      "id, name, sku, price_cents, stock_quantity, low_stock_threshold, status, featured, categories(name), product_images(storage_path, position)",
+      `id, name, sku, ${PRICE_COLUMNS}, stock_quantity, low_stock_threshold, status, featured, categories(name), product_images(storage_path, position)` as const,
       { count: "exact" },
     )
     .eq("store_id", store.id)
@@ -161,7 +162,9 @@ export default async function AdminProductsPage({ searchParams }: Props) {
                       </Link>
                     </td>
                     <td className="hidden px-4 py-2 text-muted-foreground md:table-cell">{p.categories?.name ?? "—"}</td>
-                    <td className="px-4 py-2 text-right">{formatCents(p.price_cents)}</td>
+                    <td className="px-4 py-2 text-right">
+                      <PriceCell product={p} />
+                    </td>
                     <td className={cn("px-4 py-2 text-right tabular-nums", low && "font-semibold text-destructive")}>
                       {p.stock_quantity}
                       {low && <span className="sr-only"> (estoque baixo)</span>}
@@ -181,5 +184,23 @@ export default async function AdminProductsPage({ searchParams }: Props) {
 
       <PaginationNav page={filters.page} pageCount={pageCount} hrefFor={(page) => hrefFor({ ...filters, page })} />
     </div>
+  );
+}
+
+/** Preço vigente; em promoção, mostra o normal riscado e um selo. */
+function PriceCell({ product }: { product: Parameters<typeof currentPrice>[0] }) {
+  const { priceCents, regularPriceCents } = currentPrice(product);
+  if (regularPriceCents === null) return formatCents(priceCents);
+  return (
+    <span className="inline-flex flex-col items-end">
+      <s className="text-xs text-muted-foreground">
+        <span className="sr-only">Preço normal: </span>
+        {formatCents(regularPriceCents)}
+      </s>
+      <span className="font-medium text-primary">
+        <span className="sr-only">Em promoção: </span>
+        {formatCents(priceCents)}
+      </span>
+    </span>
   );
 }

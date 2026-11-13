@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CircleCheck, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { can } from "@/lib/auth/permissions";
+import { dateFromSaleEnd, dateFromSaleStart } from "@/lib/catalog/pricing";
 import { requirePermission } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/format";
 import { sumActiveReservations } from "@/lib/orders/format";
@@ -39,7 +40,7 @@ export default async function EditProductPage({ params, searchParams }: Props) {
   const { data: product } = await supabase
     .from("products")
     .select(
-      "id, name, slug, sku, description, category_id, price_cents, status, featured, low_stock_threshold, stock_quantity, product_images(id, storage_path, alt_text, position, created_at), product_subcategories(subcategory_id)",
+      "id, name, slug, sku, description, category_id, price_cents, sale_price_cents, sale_starts_at, sale_ends_at, status, featured, low_stock_threshold, stock_quantity, product_images(id, storage_path, alt_text, position, created_at), product_subcategories(subcategory_id)",
     )
     .eq("id", id)
     .eq("store_id", store.id)
@@ -126,6 +127,9 @@ export default async function EditProductPage({ params, searchParams }: Props) {
                   featured: product.featured,
                   lowStockThreshold: product.low_stock_threshold,
                   initialStock: 0,
+                  salePrice: product.sale_price_cents === null ? "" : centsToInput(product.sale_price_cents),
+                  saleStart: dateFromSaleStart(product.sale_starts_at),
+                  saleEnd: dateFromSaleEnd(product.sale_ends_at),
                 }}
               />
             </>

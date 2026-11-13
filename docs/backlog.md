@@ -73,7 +73,9 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Gestão de equipe e papéis pelo painel (proprietário), com audit_logs; ninguém altera o próprio acesso
 
 ## Fase 8 — Campanhas e relatórios
-- [ ] Cupons, promoções por produto, descontos gerais
+- [x] Promoções por produto: preço promocional com período opcional (dias inteiros, fuso da loja); cobrado via `current_price_cents()` no `create_order`; vitrine mostra "de/por" e % de desconto
+- [ ] Cupons e descontos gerais (depende da decisão de acumulação)
+- [ ] Vitrine: filtro/página "Promoções"
 - [ ] Regras de frete além do bairro (frete grátis acima de X, prioridade entre regras)
 - [ ] Indicadores por papel; avaliações e moderação
 

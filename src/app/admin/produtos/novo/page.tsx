@@ -35,6 +35,9 @@ export default async function NewProductPage() {
           featured: false,
           lowStockThreshold: 5,
           initialStock: 0,
+          salePrice: "",
+          saleStart: "",
+          saleEnd: "",
         }}
       />
     </div>

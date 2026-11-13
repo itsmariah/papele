@@ -36,24 +36,46 @@ export const PRODUCT_STATUS_LABELS: Record<(typeof PRODUCT_STATUSES)[number], st
   archived: "Arquivado",
 };
 
-export const productSchema = z.object({
-  name: z.string().trim().min(1, "Informe o nome.").max(160, "Use até 160 caracteres."),
-  slug: slugSchema,
-  sku: z.string().trim().max(40, "Use até 40 caracteres."),
-  description: z.string().trim().max(5000, "Use até 5000 caracteres."),
-  categoryId: z.union([z.uuid(), z.literal("")]),
-  subcategoryIds: z.array(z.uuid()).max(30),
-  price: z
-    .string()
-    .trim()
-    .min(1, "Informe o preço.")
-    .refine((v) => parseBrlToCents(v) !== null, "Preço inválido. Ex.: 12,90"),
-  status: z.enum(PRODUCT_STATUSES),
-  featured: z.boolean(),
-  lowStockThreshold: z.coerce.number<string | number>().int("Use um número inteiro.").min(0).max(10000),
-  /** Só no cadastro; depois o estoque muda por ajuste (com histórico). */
-  initialStock: z.coerce.number<string | number>().int("Use um número inteiro.").min(0).max(100000),
-});
+const dateField = z.union([z.iso.date("Data inválida."), z.literal("")]);
+
+export const productSchema = z
+  .object({
+    name: z.string().trim().min(1, "Informe o nome.").max(160, "Use até 160 caracteres."),
+    slug: slugSchema,
+    sku: z.string().trim().max(40, "Use até 40 caracteres."),
+    description: z.string().trim().max(5000, "Use até 5000 caracteres."),
+    categoryId: z.union([z.uuid(), z.literal("")]),
+    subcategoryIds: z.array(z.uuid()).max(30),
+    price: z
+      .string()
+      .trim()
+      .min(1, "Informe o preço.")
+      .refine((v) => parseBrlToCents(v) !== null, "Preço inválido. Ex.: 12,90"),
+    status: z.enum(PRODUCT_STATUSES),
+    featured: z.boolean(),
+    lowStockThreshold: z.coerce.number<string | number>().int("Use um número inteiro.").min(0).max(10000),
+    /** Só no cadastro; depois o estoque muda por ajuste (com histórico). */
+    initialStock: z.coerce.number<string | number>().int("Use um número inteiro.").min(0).max(100000),
+    /** Promoção: preço "por" opcional e período opcional (dias inteiros, no fuso da loja). */
+    salePrice: z.string().trim(),
+    saleStart: dateField,
+    saleEnd: dateField,
+  })
+  .superRefine((data, ctx) => {
+    const price = parseBrlToCents(data.price);
+    if (data.salePrice) {
+      const sale = parseBrlToCents(data.salePrice);
+      if (sale === null) ctx.addIssue({ code: "custom", path: ["salePrice"], message: "Preço inválido. Ex.: 9,90" });
+      else if (price !== null && sale >= price) {
+        ctx.addIssue({ code: "custom", path: ["salePrice"], message: "A promoção precisa ser menor que o preço normal." });
+      }
+    } else if (data.saleStart || data.saleEnd) {
+      ctx.addIssue({ code: "custom", path: ["salePrice"], message: "Informe o preço promocional ou apague as datas." });
+    }
+    if (data.saleStart && data.saleEnd && data.saleEnd < data.saleStart) {
+      ctx.addIssue({ code: "custom", path: ["saleEnd"], message: "O fim precisa ser depois do início." });
+    }
+  });
 export type ProductInput = z.input<typeof productSchema>;
 
 export const categorySchema = z.object({

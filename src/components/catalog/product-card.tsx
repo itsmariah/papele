@@ -66,10 +66,42 @@ export function ProductPhoto({
   );
 }
 
+/** Percentual de desconto arredondado para baixo (nunca promete mais do que dá). */
+export const discountPercent = (price: number, regular: number) => Math.floor((1 - price / regular) * 100);
+
+/** Preço com promoção: "de" riscado acima da etiqueta "por". */
+export function Price({
+  priceCents,
+  regularPriceCents,
+  className,
+  tagClassName,
+}: {
+  priceCents: number;
+  regularPriceCents: number | null;
+  className?: string;
+  tagClassName?: string;
+}) {
+  return (
+    <span className={cn("flex min-w-0 flex-col items-start gap-0.5", className)}>
+      {regularPriceCents !== null && (
+        <s className="text-xs text-muted-foreground decoration-primary/70">
+          <span className="sr-only">Preço normal: </span>
+          {formatCents(regularPriceCents)}
+        </s>
+      )}
+      <span className={cn("price-tag font-heading font-semibold", tagClassName)}>
+        {regularPriceCents !== null && <span className="sr-only">Na promoção: </span>}
+        {formatCents(priceCents)}
+      </span>
+    </span>
+  );
+}
+
 /** Card "recortado" de papel: foto, nome e etiqueta de preço. Estoque aparece como adesivo/carimbo. */
 export function ProductCard({ product, priority }: { product: Product; priority?: boolean }) {
   const soldOut = product.availability === "out_of_stock";
   const low = product.availability === "low_stock";
+  const onSale = product.regularPriceCents !== null;
   return (
     <Link
       href={`/produtos/${product.slug}`}
@@ -82,6 +114,12 @@ export function ProductCard({ product, priority }: { product: Product; priority?
           priority={priority}
           dimmed={soldOut}
         />
+        {onSale && !soldOut && (
+          <span className="sticker absolute -top-2 -left-1.5 -rotate-6 bg-primary px-2.5 py-1 font-heading text-[11px] font-semibold text-primary-foreground sm:text-xs">
+            <span aria-hidden>-{discountPercent(product.priceCents, product.regularPriceCents!)}%</span>
+            <span className="sr-only">{discountPercent(product.priceCents, product.regularPriceCents!)}% de desconto</span>
+          </span>
+        )}
         {low && (
           <span className="sticker absolute -top-2 -right-1.5 rotate-6 px-2.5 py-1 font-heading text-[11px] font-semibold sm:text-xs">
             Últimas unidades!
@@ -97,10 +135,12 @@ export function ProductCard({ product, priority }: { product: Product; priority?
         <h3 className="line-clamp-2 text-sm leading-snug font-semibold transition-colors group-hover:text-primary">
           {product.name}
         </h3>
-        <div className="mt-auto flex items-center justify-between gap-2">
-          <span className={cn("price-tag font-heading text-base font-semibold", soldOut && "opacity-60")}>
-            {formatCents(product.priceCents)}
-          </span>
+        <div className="mt-auto flex items-end justify-between gap-2">
+          <Price
+            priceCents={product.priceCents}
+            regularPriceCents={product.regularPriceCents}
+            tagClassName={cn("text-base", soldOut && "opacity-60")}
+          />
           <span
             className="hidden size-8 shrink-0 -translate-x-1 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 transition duration-300 group-hover:translate-x-0 group-hover:opacity-100 sm:flex"
             aria-hidden

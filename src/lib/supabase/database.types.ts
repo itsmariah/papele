@@ -629,6 +629,9 @@ export type Database = {
           low_stock_threshold: number
           name: string
           price_cents: number
+          sale_ends_at: string | null
+          sale_price_cents: number | null
+          sale_starts_at: string | null
           search_vector: unknown
           sku: string | null
           subcategory_ids: string[]
@@ -647,6 +650,9 @@ export type Database = {
           low_stock_threshold?: number
           name: string
           price_cents: number
+          sale_ends_at?: string | null
+          sale_price_cents?: number | null
+          sale_starts_at?: string | null
           sku?: string | null
           slug: string
           status?: Database["public"]["Enums"]["product_status"]
@@ -663,6 +669,9 @@ export type Database = {
           low_stock_threshold?: number
           name?: string
           price_cents?: number
+          sale_ends_at?: string | null
+          sale_price_cents?: number | null
+          sale_starts_at?: string | null
           sku?: string | null
           slug?: string
           status?: Database["public"]["Enums"]["product_status"]

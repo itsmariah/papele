@@ -115,7 +115,21 @@ function CartRow({ item }: { item: CartItem }) {
           {item.issue ? (
             <p className="text-sm font-medium text-destructive">{ISSUE_TEXT[item.issue](item.available ?? 0)}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">{formatCents(item.unitPriceCents)} cada</p>
+            <p className="text-sm text-muted-foreground">
+              {item.regularPriceCents !== null && (
+                <>
+                  <s>
+                    <span className="sr-only">Preço normal: </span>
+                    {formatCents(item.regularPriceCents)}
+                  </s>{" "}
+                  <span className="font-medium text-primary">
+                    <span className="sr-only">na promoção: </span>
+                    {formatCents(item.unitPriceCents)}
+                  </span>
+                </>
+              )}
+              {item.regularPriceCents === null && formatCents(item.unitPriceCents)} cada
+            </p>
           )}
           <div className="mt-2">
             <CartItemControls

@@ -3,6 +3,7 @@ import { getCurrentStore } from "@/lib/store";
 import { createPublicClient, productImageUrl } from "@/lib/supabase/public";
 import type { ProductImage } from "@/lib/catalog/queries";
 import { getAvailableStock } from "@/lib/inventory";
+import { currentPrice, PRICE_COLUMNS } from "@/lib/catalog/pricing";
 import { readCart, type CartLine } from "./cookie";
 
 export type CartIssue = "unavailable" | "out_of_stock" | "insufficient_stock";
@@ -12,7 +13,10 @@ export type CartItem = {
   name: string;
   slug: string | null;
   image: ProductImage | null;
+  /** Preço vigente (com promoção). O pedido recalcula no banco. */
   unitPriceCents: number;
+  /** Preço normal, quando há promoção vigente. */
+  regularPriceCents: number | null;
   quantity: number;
   lineTotalCents: number;
   /** Unidades disponíveis agora (só quando há problema de estoque). */
@@ -38,7 +42,7 @@ export async function getCartDetails(lines?: CartLine[]): Promise<CartDetails> {
   const [{ data, error }, availableStock] = await Promise.all([
     createPublicClient()
       .from("products")
-      .select("id, name, slug, price_cents, product_images(storage_path, alt_text, position)")
+      .select(`id, name, slug, ${PRICE_COLUMNS}, product_images(storage_path, alt_text, position)` as const)
       .eq("store_id", store.id)
       .eq("status", "active")
       .in("id", ids)
@@ -58,6 +62,7 @@ export async function getCartDetails(lines?: CartLine[]): Promise<CartDetails> {
         slug: null,
         image: null,
         unitPriceCents: 0,
+        regularPriceCents: null,
         quantity: line.quantity,
         lineTotalCents: 0,
         available: null,
@@ -69,14 +74,16 @@ export async function getCartDetails(lines?: CartLine[]): Promise<CartDetails> {
     const issue: CartIssue | null =
       stock <= 0 ? "out_of_stock" : stock < line.quantity ? "insufficient_stock" : null;
     const img = p.product_images[0];
+    const price = currentPrice(p);
     return {
       productId: p.id,
       name: p.name,
       slug: p.slug,
       image: img ? { url: productImageUrl(img.storage_path), alt: img.alt_text || p.name } : null,
-      unitPriceCents: p.price_cents,
+      unitPriceCents: price.priceCents,
+      regularPriceCents: price.regularPriceCents,
       quantity: line.quantity,
-      lineTotalCents: p.price_cents * line.quantity,
+      lineTotalCents: price.priceCents * line.quantity,
       available: issue ? Math.max(stock, 0) : null,
       issue,
     };

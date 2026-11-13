@@ -21,10 +21,13 @@ export const formatCents = (cents: number) => brl.format(cents / 100);
 // Horário da loja (Paraíba, UTC−3) — independe do fuso do servidor.
 const STORE_TIME_ZONE = "America/Fortaleza";
 const dateTimeShort = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: STORE_TIME_ZONE });
+const dateShort = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: STORE_TIME_ZONE });
 const timeOnly = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: STORE_TIME_ZONE });
 
 /** 10/11/2026 14:35 */
 export const formatDateTime = (iso: string | Date) => dateTimeShort.format(new Date(iso));
+/** 10/11 */
+export const formatDayMonth = (iso: string | Date) => dateShort.format(new Date(iso));
 /** 14:35 */
 export const formatTime = (iso: string | Date) => timeOnly.format(new Date(iso));
 

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { invalid, type ActionResult } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
+import { saleEndFromDate, saleStartFromDate } from "@/lib/catalog/pricing";
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { parseBrlToCents, productSchema, slugify, type ProductInput } from "@/lib/validation/catalog";
@@ -57,6 +58,10 @@ export async function saveProductAction(input: ProductInput, id?: string): Promi
     description: data.description,
     category_id: data.categoryId || null,
     price_cents: parseBrlToCents(data.price)!,
+    // Sem preço promocional, a promoção (e as datas) é apagada.
+    sale_price_cents: data.salePrice ? parseBrlToCents(data.salePrice) : null,
+    sale_starts_at: data.salePrice && data.saleStart ? saleStartFromDate(data.saleStart) : null,
+    sale_ends_at: data.salePrice && data.saleEnd ? saleEndFromDate(data.saleEnd) : null,
     status: data.status,
     featured: data.featured,
     low_stock_threshold: data.lowStockThreshold,

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
+import { currentPrice, PRICE_COLUMNS } from "@/lib/catalog/pricing";
 import { formatCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { RemoveFavoriteButton } from "./remove-favorite-button";
@@ -15,7 +16,7 @@ export default async function FavoritesPage() {
   // O RLS de products esconde itens que deixaram de estar publicados.
   const { data: favorites } = await supabase
     .from("favorites")
-    .select("product_id, products(name, slug, price_cents)")
+    .select(`product_id, products(name, slug, ${PRICE_COLUMNS})` as const)
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -39,7 +40,7 @@ export default async function FavoritesPage() {
             <li key={product_id} className="flex items-center justify-between gap-4 px-4 py-3">
               <Link href={`/produtos/${p!.slug}`} className="min-w-0 font-medium hover:text-primary">
                 <span className="block truncate">{p!.name}</span>
-                <span className="text-sm text-muted-foreground">{formatCents(p!.price_cents)}</span>
+                <FavoritePrice product={p!} />
               </Link>
               <RemoveFavoriteButton productId={product_id} />
             </li>
@@ -47,5 +48,23 @@ export default async function FavoritesPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+function FavoritePrice({ product }: { product: Parameters<typeof currentPrice>[0] }) {
+  const { priceCents, regularPriceCents } = currentPrice(product);
+  return (
+    <span className="text-sm text-muted-foreground">
+      {regularPriceCents !== null && (
+        <>
+          <s>
+            <span className="sr-only">Preço normal: </span>
+            {formatCents(regularPriceCents)}
+          </s>{" "}
+          <span className="sr-only">na promoção: </span>
+        </>
+      )}
+      <span className={regularPriceCents !== null ? "font-medium text-primary" : undefined}>{formatCents(priceCents)}</span>
+    </span>
   );
 }
