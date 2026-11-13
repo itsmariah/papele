@@ -219,6 +219,41 @@
     background-repeat: repeat-x;
     background-position: top;
   }
+  /* Adesivo redondo (ex.: "Últimas unidades!"), com borda branca de recorte. */
+  .sticker {
+    background: var(--note);
+    color: var(--note-foreground);
+    border-radius: 999px;
+    box-shadow: 0 0 0 2.5px var(--card), 0 6px 12px -6px oklch(0 0 0 / 40%);
+  }
+  /* Carimbo (ex.: "Esgotado"). */
+  .stamp {
+    border: 2.5px solid currentColor;
+    border-radius: 0.4rem;
+    box-shadow: inset 0 0 0 1.5px var(--card), inset 0 0 0 3px currentColor;
+    background: color-mix(in oklch, var(--card) 80%, transparent);
+  }
+  /* Etiqueta de preço com furinho. */
+  .price-tag {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.65rem 0.1rem 1.15rem;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    clip-path: polygon(0.65rem 0, 100% 0, 100% 100%, 0.65rem 100%, 0 50%);
+  }
+  .price-tag::before {
+    content: "";
+    position: absolute;
+    left: 0.5rem;
+    top: 50%;
+    width: 0.32rem;
+    height: 0.32rem;
+    border-radius: 999px;
+    background: var(--background);
+    transform: translateY(-50%);
+  }
   /* Grifo de marca-texto atrás de uma palavra. */
   .highlight {
     background: linear-gradient(104deg, transparent 0.4em, var(--tape-yellow) 0.5em, var(--tape-yellow) calc(100% - 0.3em), transparent calc(100% - 0.2em));
@@ -243,6 +278,21 @@
   to { stroke-dashoffset: 0; }
 }
 
+@keyframes papele-marquee {
+  to { transform: translateX(-50%); }
+}
+@keyframes papele-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-8deg); }
+  60% { transform: rotate(6deg); }
+}
+
+@utility animate-marquee {
+  animation: papele-marquee 45s linear infinite;
+}
+@utility animate-wiggle {
+  animation: papele-wiggle 0.5s ease-in-out;
+}
 @utility animate-float {
   animation: papele-float 6s ease-in-out infinite;
 }

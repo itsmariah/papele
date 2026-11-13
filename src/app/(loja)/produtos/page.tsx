@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PackageOpen, SearchX } from "lucide-react";
 import { CategoryNav, Pagination, SearchForm, SubcategoryNav } from "@/components/catalog/catalog-controls";
 import { EmptyState } from "@/components/catalog/empty-state";
+import { DoodleHeart, Sparkle, Squiggle } from "@/components/decor/doodles";
 import { ProductGrid, ProductGridSkeleton } from "@/components/catalog/product-card";
 import { SortSelect } from "@/components/catalog/sort-select";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,19 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-10">
-      <h1 className="font-heading text-3xl font-semibold">Produtos</h1>
+      <header className="relative">
+        <p className="mb-1 inline-flex items-center gap-1.5 font-heading text-sm font-medium text-primary">
+          <Sparkle className="size-3.5" /> Catálogo
+        </p>
+        <h1 className="font-heading text-3xl font-semibold sm:text-4xl">
+          <span className="relative inline-block">
+            Produtos
+            <Squiggle className="absolute -bottom-2 left-0 h-2.5 w-full text-primary/70" />
+          </span>
+        </h1>
+        <p className="mt-4 text-muted-foreground">Cadernos, canetas, material escolar e mimos de papelaria.</p>
+        <DoodleHeart className="absolute top-2 right-2 hidden size-8 rotate-12 text-tape-pink sm:block" />
+      </header>
       {/* searchParams só existe na requisição: o resto da página entra no shell estático. */}
       <Suspense fallback={<CatalogSkeleton />}>
         <Catalog searchParams={searchParams} />

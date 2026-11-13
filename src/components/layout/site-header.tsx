@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Heart, Menu, PenLine, ShoppingCart, User } from "lucide-react";
+import { Sparkle } from "@/components/decor/doodles";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { cartItemCount } from "@/lib/cart/cookie";
@@ -11,7 +12,9 @@ import { StaffPanelLink } from "./staff-panel-link";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+    <>
+      <AnnouncementBar />
+      <header className="sticky top-0 z-40 border-b border-dashed border-foreground/15 bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
         <div className="flex items-center gap-1">
           <Suspense fallback={<MenuButtonPlaceholder />}>
@@ -43,14 +46,28 @@ export function SiteHeader() {
           </Suspense>
         </div>
       </div>
-    </header>
+      </header>
+    </>
+  );
+}
+
+/** Faixa fina de aviso acima do cabeçalho (rola junto com a página). */
+function AnnouncementBar() {
+  return (
+    <p className="bg-primary px-4 py-1.5 text-center text-xs font-medium text-primary-foreground sm:text-sm">
+      <Sparkle className="mr-1.5 inline size-3 align-[-1px]" />
+      Monte o carrinho aqui e finalize pelo WhatsApp
+      <span className="hidden sm:inline"> · entrega no seu bairro ou retirada na loja</span>
+    </p>
   );
 }
 
 function Logo() {
   return (
-    <Link href="/" className="group inline-flex items-center gap-1.5 rounded-md font-heading text-2xl font-semibold text-primary">
-      <PenLine className="size-5 transition-transform duration-300 group-hover:-rotate-12" aria-hidden />
+    <Link href="/" className="group inline-flex items-center gap-2 rounded-md font-heading text-2xl font-semibold text-primary">
+      <span className="sticker flex size-9 -rotate-6 items-center justify-center bg-primary! text-primary-foreground! transition-transform duration-300 group-hover:rotate-6">
+        <PenLine className="size-4.5" aria-hidden />
+      </span>
       {siteConfig.name}
     </Link>
   );
@@ -81,7 +98,10 @@ function MenuButtonPlaceholder() {
 
 function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="rounded-full px-3 py-2 transition-colors hover:bg-accent hover:text-accent-foreground">
+    <Link
+      href={href}
+      className="rounded-md px-2.5 py-2 bg-[linear-gradient(transparent_55%,var(--tape-yellow)_55%,var(--tape-yellow)_88%,transparent_88%)] bg-size-[0%_100%] bg-no-repeat bg-position-[0.6rem_0] transition-[background-size] duration-300 hover:bg-size-[calc(100%-1.2rem)_100%]"
+    >
       {children}
     </Link>
   );

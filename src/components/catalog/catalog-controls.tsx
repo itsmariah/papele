@@ -42,8 +42,10 @@ export function CategoryNav({ categories, filters }: { categories: Category[]; f
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-        active ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary hover:text-primary",
+        "shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium shadow-xs transition",
+        active
+          ? "-rotate-1 border-primary bg-primary text-primary-foreground"
+          : "bg-card hover:-rotate-1 hover:border-primary hover:text-primary",
       )}
     >
       {label}

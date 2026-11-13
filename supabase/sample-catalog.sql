@@ -1,3 +1,6 @@
+-- PREFIRA scripts/sample-catalog.mjs: cria 40 produtos de exemplo COM ilustrações e subcategorias
+--   node --env-file=.env.local scripts/sample-catalog.mjs
+-- Este arquivo fica como alternativa mínima (12 produtos, sem fotos), pelo SQL Editor.
 -- Produtos de EXEMPLO para testar a vitrine (valores ilustrativos, sem fotos).
 -- Rode no SQL Editor do Supabase depois do seed. Pode rodar mais de uma vez.
 -- Para remover: delete from public.products where sku like 'EX-%';

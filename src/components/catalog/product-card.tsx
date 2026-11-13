@@ -1,13 +1,19 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ImageOff } from "lucide-react";
+import { ArrowRight, ImageOff } from "lucide-react";
 import { formatCents } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Availability, ProductCard as Product, ProductImage } from "@/lib/catalog/queries";
 
 const AVAILABILITY: Record<Availability, { label: string; className: string }> = {
-  in_stock: { label: "Disponível", className: "bg-emerald-50 text-emerald-700 ring-emerald-600/20" },
-  low_stock: { label: "Últimas unidades", className: "bg-amber-50 text-amber-800 ring-amber-600/20" },
+  in_stock: {
+    label: "Disponível",
+    className: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/25",
+  },
+  low_stock: {
+    label: "Últimas unidades",
+    className: "bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/25",
+  },
   out_of_stock: { label: "Esgotado", className: "bg-muted text-muted-foreground ring-border" },
 };
 
@@ -28,14 +34,16 @@ export function ProductPhoto({
   sizes,
   priority,
   dimmed,
+  className,
 }: {
   image: ProductImage | null;
   sizes: string;
   priority?: boolean;
   dimmed?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+    <div className={cn("relative aspect-square w-full overflow-hidden rounded-xl bg-muted", className)}>
       {image ? (
         <Image
           src={image.url}
@@ -43,10 +51,13 @@ export function ProductPhoto({
           fill
           sizes={sizes}
           preload={priority}
-          className={cn("object-cover transition-transform duration-300 group-hover:scale-105", dimmed && "opacity-60 grayscale")}
+          className={cn(
+            "object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]",
+            dimmed && "opacity-55 grayscale",
+          )}
         />
       ) : (
-        <div className="flex size-full items-center justify-center text-muted-foreground">
+        <div className="paper-grid flex size-full items-center justify-center text-muted-foreground">
           <ImageOff className="size-8" aria-hidden />
           <span className="sr-only">Produto sem foto</span>
         </div>
@@ -55,21 +66,47 @@ export function ProductPhoto({
   );
 }
 
+/** Card "recortado" de papel: foto, nome e etiqueta de preço. Estoque aparece como adesivo/carimbo. */
 export function ProductCard({ product, priority }: { product: Product; priority?: boolean }) {
   const soldOut = product.availability === "out_of_stock";
+  const low = product.availability === "low_stock";
   return (
-    <Link href={`/produtos/${product.slug}`} className="group flex flex-col gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-      <ProductPhoto
-        image={product.image}
-        sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-        priority={priority}
-        dimmed={soldOut}
-      />
-      <div className="flex flex-1 flex-col gap-1 px-0.5">
-        <h3 className="line-clamp-2 text-sm font-medium group-hover:text-primary">{product.name}</h3>
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-          <span className={cn("font-semibold", soldOut && "text-muted-foreground")}>{formatCents(product.priceCents)}</span>
-          {product.availability !== "in_stock" && <AvailabilityBadge availability={product.availability} />}
+    <Link
+      href={`/produtos/${product.slug}`}
+      className="group relative flex w-full flex-col gap-3 rounded-2xl bg-card p-2 pb-3 ring-1 ring-border outline-none transition duration-300 ease-out hover:-translate-y-1 hover:-rotate-[0.6deg] hover:shadow-[0_20px_32px_-20px_oklch(0_0_0/45%)] hover:ring-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <div className="relative">
+        <ProductPhoto
+          image={product.image}
+          sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+          priority={priority}
+          dimmed={soldOut}
+        />
+        {low && (
+          <span className="sticker absolute -top-2 -right-1.5 rotate-6 px-2.5 py-1 font-heading text-[11px] font-semibold sm:text-xs">
+            Últimas unidades!
+          </span>
+        )}
+        {soldOut && (
+          <span className="stamp absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 px-3 py-0.5 font-heading text-base font-semibold tracking-widest text-primary uppercase sm:text-lg">
+            Esgotado
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-2.5 px-1.5">
+        <h3 className="line-clamp-2 text-sm leading-snug font-semibold transition-colors group-hover:text-primary">
+          {product.name}
+        </h3>
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <span className={cn("price-tag font-heading text-base font-semibold", soldOut && "opacity-60")}>
+            {formatCents(product.priceCents)}
+          </span>
+          <span
+            className="hidden size-8 shrink-0 -translate-x-1 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 transition duration-300 group-hover:translate-x-0 group-hover:opacity-100 sm:flex"
+            aria-hidden
+          >
+            <ArrowRight className="size-4" />
+          </span>
         </div>
       </div>
     </Link>
@@ -78,7 +115,7 @@ export function ProductCard({ product, priority }: { product: Product; priority?
 
 export function ProductGrid({ products, priorityCount = 0 }: { products: Product[]; priorityCount?: number }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-4">
       {products.map((product, i) => (
         <li key={product.id} className="flex">
           <ProductCard product={product} priority={i < priorityCount} />
@@ -90,12 +127,16 @@ export function ProductGrid({ products, priorityCount = 0 }: { products: Product
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4" aria-busy="true" aria-label="Carregando produtos">
+    <ul
+      className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-4"
+      aria-busy="true"
+      aria-label="Carregando produtos"
+    >
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="flex flex-col gap-3">
+        <li key={i} className="flex flex-col gap-3 rounded-2xl p-2 ring-1 ring-border">
           <div className="aspect-square animate-pulse rounded-xl bg-muted" />
           <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
-          <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+          <div className="h-6 w-1/3 animate-pulse rounded bg-muted" />
         </li>
       ))}
     </ul>

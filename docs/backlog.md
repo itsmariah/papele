@@ -9,7 +9,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Tema vermelho + tipografia provisória (Fredoka/Nunito)
 - [x] Rotas iniciais: `/`, `/produtos`, `/login`, `/cadastro`, `/admin`
 - [x] Criar projeto no Supabase (nuvem) e preencher `.env.local`
-- [ ] Repositório no GitHub
+- [x] Repositório no GitHub (branch principal: `main`)
 
 ## Fase 2 — Banco e segurança
 - [x] Migration de fundação: stores, profiles, store_members, store_settings, categories, products, product_images, customer_addresses, audit_logs
@@ -30,6 +30,9 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Paginação numerada no catálogo, nos pedidos do cliente e nos pedidos do painel
 - [x] Acessibilidade: pular para o conteúdo, foco visível no TAB, menu mobile acessível, rótulos para leitor de tela
 - [ ] Preencher links reais de Instagram/WhatsApp/e-mail em `src/config/site.ts`
+- [x] Visual scrapbook: cards com etiqueta de preço/adesivo/carimbo, categorias em divisórias, faixa washi, títulos com rabisco, polaroid na página do produto, rodapé de papel rasgado
+- [x] Catálogo fictício com ilustrações (`scripts/sample-catalog.mjs`, sku `EX-*`; `--remove` apaga)
+- [ ] Trocar o catálogo fictício pelos produtos reais (cadastro em volume: importação de planilha/XML de NF-e + leitor de código de barras — aguardando saber o sistema da loja)
 - [x] Ao alterar produto/estoque (painel, pedidos): `updateTag`/`revalidateTag("catalog")`
 
 ## Fase 4 — Conta do cliente
@@ -53,7 +56,8 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Reserva atômica no `create_order` (prazo em `store_settings.reservation_minutes`, padrão 20 min)
 - [x] `confirm_order`, `cancel_order`, `adjust_stock` e `expire_reservations` idempotentes; job pg_cron a cada minuto
 - [x] Carrinho/checkout usam o estoque disponível (`available_stock`: físico − reservas)
-- [ ] Vitrine (cache de 1h) ainda mostra o estoque físico; revalidar `catalog` ao confirmar/cancelar/ajustar (Fase 7)
+- [x] Revalidar `catalog` ao confirmar/cancelar pedido e ajustar estoque
+- [ ] Vitrine mostra o selo de estoque pelo físico (ignora reservas); proposta: buscar a disponibilidade ao vivo numa consulta por página
 
 ## Fase 7 — Painel administrativo
 - [x] Layout do painel com navegação por permissão + visão geral (contagem de pedidos por etapa)
