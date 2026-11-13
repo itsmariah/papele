@@ -1,6 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import { getServerEnv } from "@/lib/env.server";
+import { getAvailableStock } from "@/lib/inventory";
 import { createPublicClient, productImageUrl } from "@/lib/supabase/public";
 import { PAGE_SIZE, toTsQuery, type CatalogFilters, type SortKey } from "./params";
 
@@ -8,6 +10,10 @@ import { PAGE_SIZE, toTsQuery, type CatalogFilters, type SortKey } from "./param
  * Leituras públicas da vitrine, cacheadas com a tag "catalog".
  * Quem alterar produtos/categorias/estoque (painel, pedidos) deve chamar
  * `revalidateTag("catalog")` para a vitrine refletir a mudança na hora.
+ *
+ * Exceção: a disponibilidade (selo "Esgotado"/"Últimas unidades") muda a cada
+ * pedido, então as funções exportadas aplicam por cima do cache o estoque
+ * disponível AO VIVO (físico − reservas), numa única consulta por listagem.
  *
  * Preço e estoque exibidos aqui são informativos: carrinho e pedido sempre
  * recalculam no servidor (regra inegociável do projeto).
@@ -24,6 +30,8 @@ export type ProductCard = {
   slug: string;
   priceCents: number;
   availability: Availability;
+  /** Limite de "últimas unidades", para recalcular a disponibilidade ao vivo. */
+  lowStockThreshold: number;
   image: ProductImage | null;
 };
 
@@ -53,7 +61,6 @@ type RawCard = {
   product_images: RawImage[];
 };
 
-// Fase 6: descontar as reservas ativas (inventory_reservations) do estoque físico.
 function availabilityOf(stock: number, lowThreshold: number): Availability {
   if (stock <= 0) return "out_of_stock";
   if (stock <= lowThreshold) return "low_stock";
@@ -73,8 +80,27 @@ function toCard(row: RawCard): ProductCard {
     slug: row.slug,
     priceCents: row.price_cents,
     availability: availabilityOf(row.stock_quantity, row.low_stock_threshold),
+    lowStockThreshold: row.low_stock_threshold,
     image: toImages(row.product_images, row.name)[0] ?? null,
   };
+}
+
+/**
+ * Troca a disponibilidade cacheada (pelo estoque físico) pela atual, descontando
+ * reservas de pedidos em aberto. Fora do cache: lida a cada requisição.
+ * Se a consulta falhar, mantém a do cache — o checkout revalida de qualquer jeito.
+ */
+async function withLiveAvailability<T extends ProductCard>(items: T[]): Promise<T[]> {
+  if (items.length === 0) return items;
+  await connection();
+  try {
+    const available = await getAvailableStock(items.map((p) => p.id));
+    // Fora do mapa = deixou de estar ativo depois do cache: trata como esgotado.
+    return items.map((p) => ({ ...p, availability: availabilityOf(available.get(p.id) ?? 0, p.lowStockThreshold) }));
+  } catch (error) {
+    console.error(error);
+    return items;
+  }
 }
 
 function fail(what: string, error: { message: string }): never {
@@ -165,6 +191,11 @@ export type ProductList = {
 };
 
 export async function listProducts(filters: CatalogFilters): Promise<ProductList> {
+  const result = await listProductsCached(filters);
+  return { ...result, items: await withLiveAvailability(result.items) };
+}
+
+async function listProductsCached(filters: CatalogFilters): Promise<ProductList> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
@@ -215,6 +246,10 @@ export async function listProducts(filters: CatalogFilters): Promise<ProductList
 }
 
 export async function getFeaturedProducts(limit = 8): Promise<ProductCard[]> {
+  return withLiveAvailability(await getFeaturedProductsCached(limit));
+}
+
+async function getFeaturedProductsCached(limit: number): Promise<ProductCard[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
@@ -227,6 +262,10 @@ export async function getFeaturedProducts(limit = 8): Promise<ProductCard[]> {
 }
 
 export async function getNewestProducts(limit = 8): Promise<ProductCard[]> {
+  return withLiveAvailability(await getNewestProductsCached(limit));
+}
+
+async function getNewestProductsCached(limit: number): Promise<ProductCard[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
@@ -238,6 +277,12 @@ export async function getNewestProducts(limit = 8): Promise<ProductCard[]> {
 }
 
 export async function getProduct(slug: string): Promise<ProductDetail | null> {
+  const product = await getCachedProduct(slug);
+  return product && (await withLiveAvailability([product]))[0];
+}
+
+/** Sem a disponibilidade ao vivo: para metadados (título, descrição), que não mostram estoque. */
+export async function getCachedProduct(slug: string): Promise<ProductDetail | null> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
@@ -277,6 +322,10 @@ export async function getRelatedProducts(
   categoryId: string | null,
   limit = 4,
 ): Promise<ProductCard[]> {
+  return withLiveAvailability(await getRelatedProductsCached(productId, categoryId, limit));
+}
+
+async function getRelatedProductsCached(productId: string, categoryId: string | null, limit: number): Promise<ProductCard[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);

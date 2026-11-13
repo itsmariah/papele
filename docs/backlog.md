@@ -60,7 +60,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] `confirm_order`, `cancel_order`, `adjust_stock` e `expire_reservations` idempotentes; job pg_cron a cada minuto
 - [x] Carrinho/checkout usam o estoque disponível (`available_stock`: físico − reservas)
 - [x] Revalidar `catalog` ao confirmar/cancelar pedido e ajustar estoque
-- [ ] Vitrine mostra o selo de estoque pelo físico (ignora reservas); proposta: buscar a disponibilidade ao vivo numa consulta por página
+- [x] Vitrine mostra o selo de estoque pelo disponível ao vivo (físico − reservas), numa consulta por listagem por cima do cache
 
 ## Fase 7 — Painel administrativo
 - [x] Layout do painel com navegação por permissão + visão geral (contagem de pedidos por etapa)

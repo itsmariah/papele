@@ -8,7 +8,7 @@ import { SectionTitle, Sparkle } from "@/components/decor/doodles";
 import { Button } from "@/components/ui/button";
 import { getUser } from "@/lib/auth/session";
 import { catalogHref } from "@/lib/catalog/params";
-import { getProduct, getRelatedProducts, type ProductDetail } from "@/lib/catalog/queries";
+import { getCachedProduct, getProduct, getRelatedProducts, type ProductDetail } from "@/lib/catalog/queries";
 import { formatCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { AddToCart } from "./add-to-cart";
@@ -18,7 +18,7 @@ import { ProductGallery } from "./product-gallery";
 type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const product = await getProduct((await params).slug);
+  const product = await getCachedProduct((await params).slug);
   if (!product) return { title: "Produto não encontrado" };
   const description = product.description.slice(0, 160) || `${product.name} — ${formatCents(product.priceCents)}`;
   return {
