@@ -1,0 +1,41 @@
+# Testes de segurança do banco (RLS e permissões das funções) com pgTAP.
+# Sobe um Supabase descartável no runner, aplica as migrations e roda
+# supabase/tests/database. Não toca no projeto da nuvem.
+name: Testes do banco
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/db-tests.yml"
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/db-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  rls:
+    name: RLS e permissões
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # Mesma versão do CLI do package-lock.
+      - run: npm ci
+
+      # Só o necessário para as migrations: banco, auth e storage.
+      - name: Subir o Supabase local
+        run: >
+          npx supabase start
+          -x realtime,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      - name: Rodar os testes
+        run: npx supabase test db

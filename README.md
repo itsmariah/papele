@@ -133,6 +133,7 @@ src/
 └── proxy.ts              # renova a sessão e protege rotas privadas (Next.js 16)
 supabase/
 ├── migrations/           # schema, RLS e funções SQL (uma migration por fase)
+├── tests/database/       # testes pgTAP de RLS e permissões, por papel (rodam no GitHub Actions)
 ├── seed.sql              # dados de desenvolvimento local
 ├── sample-catalog.sql    # produtos de exemplo
 ├── sample-subcategories.sql   # subcategorias de exemplo (cadernos, canetas)
@@ -155,6 +156,7 @@ Funções principais: `create_order`, `confirm_order`, `cancel_order`, `advance_
 - O parâmetro `next` dos redirecionamentos só aceita caminhos internos (sem *open redirect*)
 - Entradas de busca e filtros da URL são normalizadas e validadas antes de chegar ao banco
 - Upload de imagens restrito a gerentes, com limite de 5 MB e formatos JPG/PNG/WebP/AVIF
+- **Testes automáticos de RLS** (`supabase/tests/database`, pgTAP): visitante, cliente, atendente, gerente, gerente inativo, proprietário e developer, com isolamento entre clientes e entre lojas; também falham se uma tabela nova vier sem RLS ou se uma função `security definer` ficar sem `search_path` ou exposta ao visitante. Rodam a cada push em `supabase/**` (workflow *Testes do banco*)
 
 ## Rodando localmente
 
@@ -197,6 +199,7 @@ returning user_id, role;  -- deve devolver 1 linha
 | `npm run db:types` | gera `src/lib/supabase/database.types.ts` |
 | `npm run db:start` / `db:stop` | Supabase local |
 | `npm run db:reset` | recria o banco local com migrations e seed |
+| `npm run db:test` | testes pgTAP de RLS no Supabase local (Docker) |
 
 ## Roadmap de desenvolvimento
 

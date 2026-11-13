@@ -17,7 +17,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Bucket `product-images` com limite de tamanho/formato
 - [x] Migration aplicada no projeto Supabase `papele` e tipos gerados (`npm run db:types`)
 - [x] Testes de RLS manuais: isolamento entre clientes, sem auto-promoção, sem escrita no catálogo
-- [ ] Automatizar os testes de RLS (incluir papéis atendente/gerente)
+- [x] Automatizar os testes de RLS (incluir papéis atendente/gerente) — `supabase/tests/database` + workflow *Testes do banco*
 
 ## Fase 3 — Catálogo
 - [x] Listagem com paginação, busca (full-text pt, sem acento, por prefixo), filtro por categoria e ordenação
