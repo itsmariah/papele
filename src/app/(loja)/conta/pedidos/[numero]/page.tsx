@@ -35,7 +35,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const { data: order } = await supabase
     .from("orders")
     .select(
-      "number, status, fulfillment, customer_name, delivery_address, subtotal_cents, delivery_fee_cents, discount_cents, total_cents, customer_notes, created_at, reserved_until, store_id, order_items(product_name, quantity, unit_price_cents, line_total_cents)",
+      "number, status, fulfillment, customer_name, delivery_address, subtotal_cents, delivery_fee_cents, discount_cents, total_cents, customer_notes, created_at, reserved_until, store_id, order_items(product_name, quantity, unit_price_cents, line_total_cents, category_name, category_position)",
     )
     .eq("number", Number(numero))
     .eq("user_id", user.id)
@@ -53,6 +53,8 @@ export default async function OrderPage({ params, searchParams }: Props) {
     quantity: i.quantity,
     unitPriceCents: i.unit_price_cents,
     lineTotalCents: i.line_total_cents ?? i.unit_price_cents * i.quantity,
+    categoryName: i.category_name,
+    categoryPosition: i.category_position,
   }));
   const whatsapp = whatsAppUrl(
     settings?.whatsapp_number,

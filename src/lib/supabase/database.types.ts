@@ -357,6 +357,8 @@ export type Database = {
       }
       order_items: {
         Row: {
+          category_name: string | null
+          category_position: number | null
           id: string
           line_total_cents: number | null
           order_id: string
@@ -367,6 +369,8 @@ export type Database = {
           unit_price_cents: number
         }
         Insert: {
+          category_name?: string | null
+          category_position?: number | null
           id?: string
           order_id: string
           product_id?: string | null
@@ -376,6 +380,8 @@ export type Database = {
           unit_price_cents: number
         }
         Update: {
+          category_name?: string | null
+          category_position?: number | null
           id?: string
           order_id?: string
           product_id?: string | null
