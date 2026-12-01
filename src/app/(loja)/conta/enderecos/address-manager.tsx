@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { AddressFields } from "@/components/address/address-fields";
 import { applyServerErrors, FormAlert } from "@/components/forms/form-fields";
+import { useConfirm } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldGroup } from "@/components/ui/field";
@@ -19,6 +20,7 @@ export function AddressManager({ addresses }: { addresses: SavedAddress[] }) {
   // null = nenhum formulário aberto; "new" = novo endereço; id = editando.
   const [editing, setEditing] = useState<string | null>(addresses.length ? null : "new");
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
@@ -93,8 +95,9 @@ export function AddressManager({ addresses }: { addresses: SavedAddress[] }) {
                   size="icon"
                   aria-label="Excluir endereço"
                   disabled={pending}
-                  onClick={() => {
-                    if (confirm("Excluir este endereço?")) run(() => deleteAddressAction(address.id));
+                  onClick={async () => {
+                    const ok = await confirm({ title: "Excluir este endereço?", confirmLabel: "Excluir", tone: "destructive" });
+                    if (ok) run(() => deleteAddressAction(address.id));
                   }}
                 >
                   <Trash2 />

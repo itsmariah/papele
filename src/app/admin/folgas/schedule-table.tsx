@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Eraser, Mail, Store, X } from "lucide-react";
+import { useConfirm } from "@/components/feedback/confirm-dialog";
+import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import { formatDayMonthDate, formatWeekday } from "@/lib/schedule";
 import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
@@ -17,7 +20,7 @@ type Draft = Record<string, string[]>;
 const selectClass =
   "h-8 rounded-lg border border-input bg-background px-2 text-sm text-muted-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60";
 
-const UNSAVED_WARNING = "Há alterações na escala que ainda não foram confirmadas. Sair mesmo assim?";
+const UNSAVED_WARNING = "As alterações na escala ainda não foram confirmadas e serão perdidas.";
 
 type Props = {
   weekStart: string;
@@ -59,7 +62,6 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
   const saved = useMemo<Draft>(() => Object.fromEntries(days.map((d) => [d.day, d.people.map((p) => p.userId)])), [days]);
   const [draft, setDraft] = useState<Draft>(saved);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   // Nomes de quem está na equipe e de quem já estava na escala salva.
@@ -75,23 +77,22 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
   useUnsavedChangesGuard(dirty);
 
   const update = (day: string, ids: string[]) => {
-    setMessage(null);
     setError(null);
     setDraft((prev) => ({ ...prev, [day]: ids }));
   };
 
   const clear = () => {
-    setMessage(null);
     setError(null);
+    const before = draft;
     setDraft(Object.fromEntries(days.map((d) => [d.day, []])));
+    notify("Semana limpa.", { description: "Confirme para salvar.", undo: () => setDraft(before) });
   };
 
-  const confirm = () =>
+  const save = () =>
     startTransition(async () => {
       setError(null);
-      setMessage(null);
       const result = await saveWeekScheduleAction({ start: weekStart, days: draft });
-      if (result.ok) setMessage(result.message ?? "Escala confirmada.");
+      if (result.ok) notify(result.message ?? "Escala confirmada.");
       else setError(result.error);
     });
 
@@ -101,13 +102,13 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
         <p className={cn("text-sm", dirty ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")} role="status">
           {dirty
             ? `${changes} ${changes === 1 ? "alteração" : "alterações"} sem confirmar`
-            : message ?? "Escala salva. Escolha as folgas e confirme."}
+            : "Escala salva. Escolha as folgas e confirme."}
         </p>
         <div className="flex flex-wrap items-start gap-2">
           <Button variant="outline" onClick={clear} disabled={pending || isEmpty}>
             <Eraser /> Limpar
           </Button>
-          <Button onClick={confirm} disabled={pending || !dirty}>
+          <Button onClick={save} disabled={pending || !dirty}>
             <Check /> {pending ? "Confirmando…" : "Confirmar"}
           </Button>
           <SendScheduleButton weekStart={weekStart} emailConfigured={emailConfigured} blocked={dirty || pending} />
@@ -318,16 +319,27 @@ function countChanges(saved: Draft, draft: Draft) {
 
 /** Avisa antes de sair da página (fechar aba ou clicar num link) com rascunho não confirmado. */
 function useUnsavedChangesGuard(dirty: boolean) {
+  const confirm = useConfirm();
+  const router = useRouter();
   useEffect(() => {
     if (!dirty) return;
+    // Fechar/recarregar a aba: só o aviso padrão do navegador é permitido aqui.
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    // Links do site: segura o clique, pergunta e só então navega.
     const onClick = (e: MouseEvent) => {
       const link = (e.target as Element | null)?.closest?.("a[href]");
-      if (!link || link.getAttribute("target") === "_blank") return;
-      if (!window.confirm(UNSAVED_WARNING)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
+      if (!link || link.getAttribute("target") === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const url = new URL(link.getAttribute("href")!, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void confirm({
+        title: "Sair sem confirmar a escala?",
+        description: UNSAVED_WARNING,
+        confirmLabel: "Sair sem salvar",
+        cancelLabel: "Continuar editando",
+        tone: "destructive",
+      }).then((ok) => ok && router.push(url.pathname + url.search + url.hash));
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onClick, true);
@@ -335,7 +347,7 @@ function useUnsavedChangesGuard(dirty: boolean) {
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
     };
-  }, [dirty]);
+  }, [dirty, confirm, router]);
 }
 
 function SendScheduleButton({
@@ -348,16 +360,20 @@ function SendScheduleButton({
   blocked: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
 
-  const send = () => {
-    if (!window.confirm("Enviar a escala desta semana por e-mail para toda a equipe?")) return;
+  const send = async () => {
+    const ok = await confirm({
+      title: "Enviar a escala por e-mail?",
+      description: "Toda a equipe ativa recebe a escala desta semana.",
+      confirmLabel: "Enviar",
+    });
+    if (!ok) return;
     startTransition(async () => {
       setError(null);
-      setMessage(null);
       const result = await sendScheduleEmailAction(weekStart);
-      if (result.ok) setMessage(result.message ?? "Escala enviada.");
+      if (result.ok) notify(result.message ?? "Escala enviada.");
       else setError(result.error);
     });
   };
@@ -373,12 +389,12 @@ function SendScheduleButton({
       <Button variant="outline" onClick={send} disabled={pending || blocked || !emailConfigured} title={hint ?? undefined}>
         <Mail /> {pending ? "Enviando…" : "Enviar por e-mail"}
       </Button>
-      {(hint || message || error) && (
+      {(hint || error) && (
         <p
           role={error ? "alert" : "status"}
           className={cn("max-w-56 text-right text-xs", error ? "text-destructive" : "text-muted-foreground")}
         >
-          {error ?? message ?? hint}
+          {error ?? hint}
         </p>
       )}
     </div>

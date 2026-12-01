@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka, Geist_Mono, Nunito } from "next/font/google";
+import { ConfirmProvider } from "@/components/feedback/confirm-dialog";
+import { Toaster } from "@/components/feedback/toaster";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
@@ -32,7 +34,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <ThemeScript />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <Toaster>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </Toaster>
+      </body>
     </html>
   );
 }

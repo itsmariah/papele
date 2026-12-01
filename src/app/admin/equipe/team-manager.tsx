@@ -3,6 +3,8 @@
 import { useId, useState, useTransition } from "react";
 import { Trash2, UserPlus } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-fields";
+import { useConfirm } from "@/components/feedback/confirm-dialog";
+import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS, STORE_ROLES, type StoreRole } from "@/lib/auth/roles";
 import { STAFF_COLORS } from "@/lib/staff-colors";
@@ -34,7 +36,6 @@ export function AddMemberForm() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<StoreRole>("operator");
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const emailId = useId();
   const roleId = useId();
@@ -43,7 +44,6 @@ export function AddMemberForm() {
     e.preventDefault();
     startTransition(async () => {
       setError(null);
-      setMessage(null);
       const result = await saveMemberAction({ email, role, active: true });
       if (!result.ok) {
         setError(result.error);
@@ -51,7 +51,7 @@ export function AddMemberForm() {
       }
       setEmail("");
       setRole("operator");
-      setMessage(`Acesso de ${ROLE_LABELS[role]} liberado.`);
+      notify(`Acesso de ${ROLE_LABELS[role]} liberado.`, { description: email.trim() });
     });
   };
 
@@ -86,11 +86,6 @@ export function AddMemberForm() {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{ROLE_HELP[role]} A pessoa precisa já ter criado a conta na loja.</p>
-      {message && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {message}
-        </p>
-      )}
     </form>
   );
 }
@@ -99,19 +94,41 @@ export function MemberRow({ member }: { member: TeamMember }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const roleId = useId();
+  const confirm = useConfirm();
+  const who = member.name || member.email;
 
   const save = (role: StoreRole, active: boolean) =>
     startTransition(async () => {
       setError(null);
       const result = await saveMemberAction({ email: member.email, role, active });
       if (!result.ok) setError(result.error);
+      else if (active !== member.active) notify(active ? `${who} foi reativado(a).` : `${who} foi desativado(a).`);
+      else notify(`${who} agora é ${ROLE_LABELS[role]}.`);
     });
 
-  const remove = () => {
-    if (!confirm(`Remover ${member.name || member.email} da equipe? A conta de cliente continua existindo.`)) return;
+  const remove = async () => {
+    const ok = await confirm({
+      title: `Remover ${who} da equipe?`,
+      description: "A pessoa perde o acesso ao painel e sai da escala de folgas. A conta de cliente continua existindo.",
+      confirmLabel: "Remover",
+      tone: "destructive",
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await removeMemberAction(member.userId);
-      if (!result.ok) setError(result.error);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      // Desfazer devolve o acesso com o mesmo papel (as folgas marcadas não voltam).
+      const { email, role, active } = member;
+      notify(`${who} saiu da equipe.`, {
+        undo: async () => {
+          const again = await saveMemberAction({ email, role, active });
+          if (again.ok) notify(`${who} voltou para a equipe.`);
+          else notify(again.error, { tone: "error" });
+        },
+      });
     });
   };
 

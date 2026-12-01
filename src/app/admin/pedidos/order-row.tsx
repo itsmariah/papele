@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Check, ChevronRight, MessageCircle } from "lucide-react";
+import { notify } from "@/components/feedback/toaster";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { FulfillmentMethod, OrderStatus } from "@/lib/orders/labels";
 import { nextSteps } from "@/lib/orders/steps";
@@ -35,9 +36,9 @@ export function OrderQuickActions({
     !canUpdate
       ? null
       : status === "awaiting_confirmation"
-        ? { label: "Confirmar", icon: Check, run: () => confirmOrderAction(orderId) }
+        ? { label: "Confirmar", done: "confirmado", icon: Check, run: () => confirmOrderAction(orderId) }
         : step
-          ? { label: step.label, icon: ChevronRight, run: () => advanceOrderAction(orderId, step.status) }
+          ? { label: step.label, done: `→ ${step.label.toLowerCase()}`, icon: ChevronRight, run: () => advanceOrderAction(orderId, step.status) }
           : null;
 
   const run = () =>
@@ -46,6 +47,7 @@ export function OrderQuickActions({
       setError(null);
       const result = await action.run();
       if (!result.ok) setError(result.error);
+      else notify(`Pedido #${number} ${action.done}.`);
     });
 
   return (

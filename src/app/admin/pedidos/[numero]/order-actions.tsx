@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Ban, Check, ChevronRight } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-fields";
+import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import type { FulfillmentMethod, OrderStatus } from "@/lib/orders/labels";
 import { nextSteps } from "@/lib/orders/steps";
@@ -24,12 +25,15 @@ export function OrderActions({
 
   if (status === "completed" || status === "cancelled") return null;
 
-  const run = (action: () => ReturnType<typeof confirmOrderAction>) =>
+  const run = (action: () => ReturnType<typeof confirmOrderAction>, success: string) =>
     startTransition(async () => {
       setError(null);
       const result = await action();
       if (!result.ok) setError(result.error);
-      else setCancelling(false);
+      else {
+        setCancelling(false);
+        notify(success);
+      }
     });
 
   const steps = nextSteps(status, fulfillment);
@@ -40,7 +44,7 @@ export function OrderActions({
       <FormAlert message={error} />
       <div className="flex flex-wrap gap-2">
         {status === "awaiting_confirmation" && (
-          <Button disabled={pending} onClick={() => run(() => confirmOrderAction(orderId))}>
+          <Button disabled={pending} onClick={() => run(() => confirmOrderAction(orderId), "Pedido confirmado. O estoque foi baixado.")}>
             <Check /> Confirmar pedido
           </Button>
         )}
@@ -49,7 +53,7 @@ export function OrderActions({
             key={step.status}
             variant={i === steps.length - 1 ? "default" : "outline"}
             disabled={pending}
-            onClick={() => run(() => advanceOrderAction(orderId, step.status))}
+            onClick={() => run(() => advanceOrderAction(orderId, step.status), `Status: ${step.label.toLowerCase()}.`)}
           >
             <ChevronRight /> {step.label}
           </Button>
@@ -85,7 +89,12 @@ export function OrderActions({
               : "As unidades voltam para o estoque."}
           </p>
           <div className="flex gap-2">
-            <Button variant="destructive" disabled={pending} onClick={() => run(() => cancelOrderAction(orderId, note))}>
+            <Button variant="destructive" disabled={pending} onClick={() => run(
+                  () => cancelOrderAction(orderId, note),
+                  status === "awaiting_confirmation"
+                    ? "Pedido cancelado. A reserva de estoque foi liberada."
+                    : "Pedido cancelado. As unidades voltaram para o estoque.",
+                )}>
               {pending ? "Cancelando…" : "Confirmar cancelamento"}
             </Button>
             <Button variant="ghost" disabled={pending} onClick={() => setCancelling(false)}>

@@ -3,6 +3,8 @@
 import { useId, useState, useTransition } from "react";
 import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-fields";
+import { useConfirm } from "@/components/feedback/confirm-dialog";
+import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/actions";
 import { cn } from "@/lib/utils";
@@ -138,12 +140,20 @@ export function CategoryCard({ category, canManage }: { category: AdminCategory;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const panelId = useId();
+  const confirm = useConfirm();
 
-  const remove = () => {
-    if (!confirm(`Remover a categoria “${category.name}”?`)) return;
+  const remove = async () => {
+    const ok = await confirm({
+      title: `Remover a categoria “${category.name}”?`,
+      description: "Só dá para remover categorias sem produtos. Esta ação não pode ser desfeita.",
+      confirmLabel: "Remover",
+      tone: "destructive",
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await deleteCategoryAction(category.id);
       setError(result.ok ? null : result.error);
+      if (result.ok) notify(`Categoria “${category.name}” removida.`);
     });
   };
 
@@ -239,6 +249,7 @@ function SubcategoryRow({ categoryId, sub, canManage }: { categoryId: string; su
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
 
   if (editing) {
     return (
@@ -253,12 +264,20 @@ function SubcategoryRow({ categoryId, sub, canManage }: { categoryId: string; su
     );
   }
 
-  const remove = () => {
-    const warning = sub.productCount ? ` Ela será retirada de ${sub.productCount} produto(s).` : "";
-    if (!confirm(`Remover a subcategoria “${sub.name}”?${warning}`)) return;
+  const remove = async () => {
+    const ok = await confirm({
+      title: `Remover a subcategoria “${sub.name}”?`,
+      description: sub.productCount
+        ? `Ela será retirada de ${sub.productCount} ${sub.productCount === 1 ? "produto" : "produtos"}. Esta ação não pode ser desfeita.`
+        : "Esta ação não pode ser desfeita.",
+      confirmLabel: "Remover",
+      tone: "destructive",
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await deleteSubcategoryAction(sub.id);
       setError(result.ok ? null : result.error);
+      if (result.ok) notify(`Subcategoria “${sub.name}” removida.`);
     });
   };
 

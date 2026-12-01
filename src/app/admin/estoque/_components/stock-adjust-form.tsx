@@ -3,6 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { Minus, Plus } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-fields";
+import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { adjustStockAction } from "../actions";
@@ -15,7 +16,6 @@ export function StockAdjustForm({ productId, productName, compact }: { productId
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const qtyId = useId();
   const noteId = useId();
@@ -29,15 +29,23 @@ export function StockAdjustForm({ productId, productName, compact }: { productId
     }
     startTransition(async () => {
       setError(null);
-      setMessage(null);
-      const result = await adjustStockAction(productId, { delta: mode === "in" ? n : -n, note });
+      const delta = mode === "in" ? n : -n;
+      const result = await adjustStockAction(productId, { delta, note });
       if (!result.ok) {
         setError(result.error);
         return;
       }
       setQuantity("");
       setNote("");
-      setMessage(result.message ?? "Estoque atualizado.");
+      // Desfazer = ajuste contrário, registrado no histórico com o motivo.
+      notify(`${productName}: ${delta > 0 ? "+" : "−"}${n} un.`, {
+        description: result.message ?? "Estoque atualizado.",
+        undo: async () => {
+          const back = await adjustStockAction(productId, { delta: -delta, note: "Desfeito pelo painel" });
+          if (back.ok) notify(`${productName}: ajuste desfeito.`);
+          else notify(back.error, { tone: "error" });
+        },
+      });
     });
   };
 
@@ -101,11 +109,6 @@ export function StockAdjustForm({ productId, productName, compact }: { productId
           {pending ? "Salvando…" : "Ajustar"}
         </Button>
       </div>
-      {message && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {message}
-        </p>
-      )}
     </form>
   );
 }

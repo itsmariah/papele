@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowUp, ImagePlus, Trash2 } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-fields";
+import { useConfirm } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -48,6 +49,7 @@ export function ImageManager({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = pending || uploading;
@@ -166,8 +168,14 @@ export function ImageManager({
                   className="text-destructive"
                   aria-label={`Remover foto ${i + 1}`}
                   disabled={busy}
-                  onClick={() => {
-                    if (confirm("Remover esta foto?")) run(() => deleteProductImageAction(img.id));
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: "Remover esta foto?",
+                      description: "A foto é apagada do produto e não pode ser recuperada.",
+                      confirmLabel: "Remover",
+                      tone: "destructive",
+                    });
+                    if (ok) run(() => deleteProductImageAction(img.id));
                   }}
                 >
                   <Trash2 />

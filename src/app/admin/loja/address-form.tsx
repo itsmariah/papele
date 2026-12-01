@@ -2,6 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 import { FormAlert } from "@/components/forms/form-fields";
+import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import { saveStoreAddressAction } from "./actions";
 
@@ -9,7 +10,6 @@ export function StoreAddressForm({ initialAddress, maxLength }: { initialAddress
   const [address, setAddress] = useState(initialAddress);
   const [saved, setSaved] = useState(initialAddress);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const id = useId();
 
@@ -19,7 +19,6 @@ export function StoreAddressForm({ initialAddress, maxLength }: { initialAddress
     e.preventDefault();
     startTransition(async () => {
       setError(null);
-      setMessage(null);
       const result = await saveStoreAddressAction(address);
       if (!result.ok) {
         setError(result.error);
@@ -27,7 +26,7 @@ export function StoreAddressForm({ initialAddress, maxLength }: { initialAddress
       }
       setSaved(address.trim());
       setAddress(address.trim());
-      setMessage(result.message ?? "Salvo.");
+      notify(result.message ?? "Endereço salvo.");
     });
   };
 
@@ -41,7 +40,6 @@ export function StoreAddressForm({ initialAddress, maxLength }: { initialAddress
           value={address}
           onChange={(e) => {
             setAddress(e.target.value.slice(0, maxLength));
-            setMessage(null);
           }}
           rows={3}
           maxLength={maxLength}
@@ -57,11 +55,6 @@ export function StoreAddressForm({ initialAddress, maxLength }: { initialAddress
         <Button type="submit" disabled={pending || !dirty || !address.trim()}>
           {pending ? "Salvando…" : "Salvar endereço"}
         </Button>
-        {message && (
-          <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
-            {message}
-          </p>
-        )}
       </div>
     </form>
   );
