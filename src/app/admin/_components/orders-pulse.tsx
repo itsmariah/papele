@@ -87,7 +87,7 @@ export function useOrdersPulse(enabled: boolean) {
 /** Aviso flutuante de pedido novo (some ao abrir o pedido ou fechar). */
 export function NewOrderNotice({ number, onDismiss }: { number: number | null; onDismiss: () => void }) {
   return (
-    <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-4 z-50">
+    <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 z-50 flex justify-end md:bottom-4 md:left-auto">
       {number !== null && (
         <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-primary/30 bg-background py-2 pr-2 pl-4 shadow-lg animate-in fade-in slide-in-from-bottom-2">
           <Bell className="size-4 text-primary" aria-hidden />

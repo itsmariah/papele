@@ -81,58 +81,97 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
       {orders.length === 0 ? (
         <EmptyState icon={Package} title={filters.q ? "Nenhum pedido encontrado" : "Nenhum pedido aqui"} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-background">
-          <table className="w-full text-sm">
-            <thead className="border-b text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">Pedido</th>
-                <th className="px-4 py-3 font-medium">Cliente</th>
-                <th className="hidden px-4 py-3 font-medium sm:table-cell">Recebimento</th>
-                <th className="px-4 py-3 text-right font-medium">Total</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 text-right font-medium">
-                  <span className="sr-only">Ações</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {orders.map((o) => (
-                <tr key={o.id} className="hover:bg-accent/30">
-                  <td className="px-4 py-3">
-                    <Link href={detailHref(o.number)} className="font-semibold text-primary hover:underline">
+        <>
+          {/* Celular: um cartão por pedido. */}
+          <ul className="flex flex-col gap-3 md:hidden">
+            {orders.map((o) => (
+              <li key={o.id} className="rounded-xl border bg-background p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link href={detailHref(o.number)} className="text-base font-semibold text-primary hover:underline">
                       #{o.number}
                     </Link>
-                    <span className="block text-xs text-muted-foreground">{formatDateTime(o.created_at)}</span>
-                    {o.status === "awaiting_confirmation" && (
-                      <WaitingSince createdAt={o.created_at} reservedUntil={o.reserved_until} />
-                    )}
-                  </td>
-                  <td className="max-w-48 truncate px-4 py-3">{o.customer_name}</td>
-                  <td className="hidden px-4 py-3 sm:table-cell">{FULFILLMENT_LABELS[o.fulfillment]}</td>
-                  <td className="px-4 py-3 text-right font-medium">{formatCents(o.total_cents)}</td>
-                  <td className="px-4 py-3">
-                    <OrderStatusBadge status={o.status} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <OrderQuickActions
-                      orderId={o.id}
-                      number={o.number}
-                      status={o.status}
-                      fulfillment={o.fulfillment}
-                      canUpdate={canUpdate}
-                      whatsAppHref={customerWhatsAppHref({
-                        customerPhone: o.customer_phone,
-                        customerName: o.customer_name,
-                        number: o.number,
-                        storeName: store.name,
-                      })}
-                    />
-                  </td>
+                    <p className="truncate font-medium">{o.customer_name}</p>
+                  </div>
+                  <OrderStatusBadge status={o.status} />
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {formatDateTime(o.created_at)} · {FULFILLMENT_LABELS[o.fulfillment]} ·{" "}
+                  <span className="font-medium text-foreground">{formatCents(o.total_cents)}</span>
+                </p>
+                {o.status === "awaiting_confirmation" && <WaitingSince createdAt={o.created_at} reservedUntil={o.reserved_until} />}
+                <div className="mt-3 border-t pt-3">
+                  <OrderQuickActions
+                    orderId={o.id}
+                    number={o.number}
+                    status={o.status}
+                    fulfillment={o.fulfillment}
+                    canUpdate={canUpdate}
+                    whatsAppHref={customerWhatsAppHref({
+                      customerPhone: o.customer_phone,
+                      customerName: o.customer_name,
+                      number: o.number,
+                      storeName: store.name,
+                    })}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl border bg-background md:block">
+            <table className="w-full text-sm">
+              <thead className="border-b text-left text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Pedido</th>
+                  <th className="px-4 py-3 font-medium">Cliente</th>
+                  <th className="hidden px-4 py-3 font-medium lg:table-cell">Recebimento</th>
+                  <th className="px-4 py-3 text-right font-medium">Total</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 text-right font-medium">
+                    <span className="sr-only">Ações</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y">
+                {orders.map((o) => (
+                  <tr key={o.id} className="hover:bg-accent/30">
+                    <td className="px-4 py-3">
+                      <Link href={detailHref(o.number)} className="font-semibold text-primary hover:underline">
+                        #{o.number}
+                      </Link>
+                      <span className="block text-xs text-muted-foreground">{formatDateTime(o.created_at)}</span>
+                      {o.status === "awaiting_confirmation" && (
+                        <WaitingSince createdAt={o.created_at} reservedUntil={o.reserved_until} />
+                      )}
+                    </td>
+                    <td className="max-w-48 truncate px-4 py-3">{o.customer_name}</td>
+                    <td className="hidden px-4 py-3 lg:table-cell">{FULFILLMENT_LABELS[o.fulfillment]}</td>
+                    <td className="px-4 py-3 text-right font-medium">{formatCents(o.total_cents)}</td>
+                    <td className="px-4 py-3">
+                      <OrderStatusBadge status={o.status} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <OrderQuickActions
+                        orderId={o.id}
+                        number={o.number}
+                        status={o.status}
+                        fulfillment={o.fulfillment}
+                        canUpdate={canUpdate}
+                        whatsAppHref={customerWhatsAppHref({
+                          customerPhone: o.customer_phone,
+                          customerName: o.customer_name,
+                          number: o.number,
+                          storeName: store.name,
+                        })}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <PaginationNav page={filters.page} pageCount={pageCount} hrefFor={(page) => adminOrdersHref({ ...filters, page })} />

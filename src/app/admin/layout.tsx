@@ -32,7 +32,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Suspense fallback={null}>
               <RoleLabel />
             </Suspense>
-            <Link href="/" className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary">
+            <Link href="/" className="hidden items-center gap-1 text-muted-foreground hover:text-primary md:inline-flex">
               Ver loja <ExternalLink className="size-3.5" />
             </Link>
             <ThemeToggle />
@@ -40,12 +40,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </header>
       <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 md:grid-cols-[200px_1fr]">
-        <aside>
-          <Suspense fallback={<div className="h-24 animate-pulse rounded-lg bg-muted" />}>
+        {/* No celular o menu é uma barra fixa embaixo (fora do fluxo): o aside some do grid. */}
+        <aside className="max-md:contents">
+          <Suspense fallback={<div className="hidden h-24 animate-pulse rounded-lg bg-muted md:block" />}>
             <Nav />
           </Suspense>
         </aside>
-        <main className="min-w-0">{children}</main>
+        <main className="min-w-0 pb-20 md:pb-0">{children}</main>
       </div>
     </div>
   );

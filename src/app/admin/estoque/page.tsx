@@ -112,49 +112,90 @@ export default async function InventoryPage({ searchParams }: Props) {
       {products.length === 0 ? (
         <EmptyState icon={Boxes} title={filters.view === "todos" ? "Nenhum produto encontrado" : "Nada por aqui — tudo abastecido!"} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-background">
-          <table className="w-full text-sm">
-            <thead className="border-b text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">Produto</th>
-                <th className="px-3 py-3 text-right font-medium">Físico</th>
-                <th className="px-3 py-3 text-right font-medium">Reservado</th>
-                <th className="px-3 py-3 text-right font-medium">Disponível</th>
-                {canAdjust && <th className="px-4 py-3 font-medium">Ajustar</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {products.map((p) => {
-                const reserved = reservedOf(p.id);
-                const available = Math.max(p.stock_quantity - reserved, 0);
-                const low = p.stock_quantity <= p.low_stock_threshold;
-                return (
-                  <tr key={p.id} className="align-middle hover:bg-accent/30">
-                    <td className="px-4 py-2">
-                      <Link href={`/admin/produtos/${p.id}`} className="font-medium hover:text-primary">
-                        {p.name}
-                      </Link>
-                      <span className="block text-xs text-muted-foreground">
-                        {p.sku ? `${p.sku} · ` : ""}aviso em {p.low_stock_threshold}
-                        {p.status === "draft" && " · rascunho"}
-                      </span>
-                    </td>
-                    <td className={cn("px-3 py-2 text-right tabular-nums", low && "font-semibold text-destructive")}>
-                      {p.stock_quantity}
-                    </td>
-                    <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">{reserved}</td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{available}</td>
-                    {canAdjust && (
+        <>
+          {/* Celular: um cartão por produto. */}
+          <ul className="flex flex-col gap-3 md:hidden">
+            {products.map((p) => {
+              const reserved = reservedOf(p.id);
+              const available = Math.max(p.stock_quantity - reserved, 0);
+              const low = p.stock_quantity <= p.low_stock_threshold;
+              return (
+                <li key={p.id} className="rounded-xl border bg-background p-4">
+                  <Link href={`/admin/produtos/${p.id}`} className="font-medium hover:text-primary">
+                    {p.name}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">
+                    {p.sku ? `${p.sku} · ` : ""}aviso em {p.low_stock_threshold}
+                    {p.status === "draft" && " · rascunho"}
+                  </p>
+                  <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-muted/50 py-2">
+                      <dt className="text-xs text-muted-foreground">Físico</dt>
+                      <dd className={cn("font-semibold tabular-nums", low && "text-destructive")}>{p.stock_quantity}</dd>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 py-2">
+                      <dt className="text-xs text-muted-foreground">Reservado</dt>
+                      <dd className="tabular-nums text-muted-foreground">{reserved}</dd>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 py-2">
+                      <dt className="text-xs text-muted-foreground">Disponível</dt>
+                      <dd className="font-semibold tabular-nums">{available}</dd>
+                    </div>
+                  </dl>
+                  {canAdjust && (
+                    <div className="mt-3 border-t pt-3">
+                      <StockAdjustForm productId={p.id} productName={p.name} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl border bg-background md:block">
+            <table className="w-full text-sm">
+              <thead className="border-b text-left text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Produto</th>
+                  <th className="px-3 py-3 text-right font-medium">Físico</th>
+                  <th className="px-3 py-3 text-right font-medium">Reservado</th>
+                  <th className="px-3 py-3 text-right font-medium">Disponível</th>
+                  {canAdjust && <th className="px-4 py-3 font-medium">Ajustar</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {products.map((p) => {
+                  const reserved = reservedOf(p.id);
+                  const available = Math.max(p.stock_quantity - reserved, 0);
+                  const low = p.stock_quantity <= p.low_stock_threshold;
+                  return (
+                    <tr key={p.id} className="align-middle hover:bg-accent/30">
                       <td className="px-4 py-2">
-                        <StockAdjustForm productId={p.id} productName={p.name} compact />
+                        <Link href={`/admin/produtos/${p.id}`} className="font-medium hover:text-primary">
+                          {p.name}
+                        </Link>
+                        <span className="block text-xs text-muted-foreground">
+                          {p.sku ? `${p.sku} · ` : ""}aviso em {p.low_stock_threshold}
+                          {p.status === "draft" && " · rascunho"}
+                        </span>
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      <td className={cn("px-3 py-2 text-right tabular-nums", low && "font-semibold text-destructive")}>
+                        {p.stock_quantity}
+                      </td>
+                      <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">{reserved}</td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{available}</td>
+                      {canAdjust && (
+                        <td className="px-4 py-2">
+                          <StockAdjustForm productId={p.id} productName={p.name} compact />
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <PaginationNav page={filters.page} pageCount={pageCount} hrefFor={(page) => hrefFor({ ...filters, page })} />

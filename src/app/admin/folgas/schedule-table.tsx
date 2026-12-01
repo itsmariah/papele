@@ -213,10 +213,10 @@ function TableShell({ children }: { children: React.ReactNode }) {
       <table className="w-full text-sm">
         <thead className="border-b text-left text-muted-foreground">
           <tr>
-            <th scope="col" className="w-44 px-4 py-3 font-medium">
+            <th scope="col" className="w-28 px-3 py-3 font-medium sm:w-44 sm:px-4">
               Dia
             </th>
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium sm:px-4">
               De folga
             </th>
           </tr>
@@ -243,14 +243,14 @@ function DayRow({
       className={cn(isToday && "bg-primary/5", closed && "bg-muted/40 text-muted-foreground")}
       aria-current={isToday ? "date" : undefined}
     >
-      <th scope="row" className="px-4 py-3 text-left align-top font-medium">
+      <th scope="row" className="px-3 py-3 text-left align-top font-medium sm:px-4">
         <span className="capitalize">{formatWeekday(day)}</span>
         <span className="block text-xs font-normal text-muted-foreground">
           {formatDayMonthDate(day)}
           {isToday && " · hoje"}
         </span>
       </th>
-      <td className="px-4 py-3 align-top">
+      <td className="px-3 py-3 align-top sm:px-4">
         {closed ? (
           <span className="inline-flex items-center gap-1.5 text-sm italic">
             <Store className="size-4" aria-hidden /> Loja fechada
