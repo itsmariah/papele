@@ -5,12 +5,13 @@
 //
 // Usa a chave secreta (ignora o RLS): rodar só na máquina de desenvolvimento.
 // As contas nascem com o e-mail já confirmado (não depende da configuração de "Confirm email").
+// A senha vem de SAMPLE_TEAM_PASSWORD (.env.local, fora do Git): há uma conta de proprietário,
+// então NUNCA deixe a senha no código. Rodar de novo troca a senha das contas que já existem.
 // E-mails @resend.dev são endereços de teste do Resend: o envio da escala "entrega" sem
 // mandar nada de verdade e sem prejudicar a reputação do domínio.
 
 import { createClient } from "@supabase/supabase-js";
 
-const PASSWORD = "Teste@1234";
 const DOMAIN = "resend.dev";
 
 // [apelido do e-mail, nome, papel]
@@ -28,9 +29,19 @@ const TEAM = [
 
 const emailOf = (alias) => `delivered+papele-${alias}@${DOMAIN}`;
 
-const { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SECRET_KEY: key, STORE_SLUG: slug } = process.env;
+const {
+  NEXT_PUBLIC_SUPABASE_URL: url,
+  SUPABASE_SECRET_KEY: key,
+  STORE_SLUG: slug,
+  SAMPLE_TEAM_PASSWORD: password,
+} = process.env;
 if (!url || !key || !slug) {
   console.error("Faltam NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY ou STORE_SLUG (use --env-file=.env.local).");
+  process.exit(1);
+}
+const removing = process.argv.includes("--remove");
+if (!removing && (!password || password.length < 12)) {
+  console.error("Defina SAMPLE_TEAM_PASSWORD no .env.local (mínimo 12 caracteres; uma das contas é proprietária).");
   process.exit(1);
 }
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -49,7 +60,7 @@ async function existingTestUsers() {
 async function main() {
   const existing = await existingTestUsers();
 
-  if (process.argv.includes("--remove")) {
+  if (removing) {
     // Apagar o usuário remove em cascata perfil, vínculo com a loja e folgas.
     for (const u of existing.values()) {
       const { error } = await db.auth.admin.deleteUser(u.id);
@@ -68,12 +79,16 @@ async function main() {
     if (!user) {
       const { data, error } = await db.auth.admin.createUser({
         email,
-        password: PASSWORD,
+        password,
         email_confirm: true,
         user_metadata: { full_name: fullName, phone: "11999990000" },
       });
       if (error) throw new Error(`${email}: ${error.message}`);
       user = data.user;
+    } else {
+      // Conta já existia: aplica a senha atual do .env.local (invalida senhas antigas).
+      const { error } = await db.auth.admin.updateUserById(user.id, { password });
+      if (error) throw new Error(`${email} (senha): ${error.message}`);
     }
     const { error } = await db
       .from("store_members")
@@ -81,7 +96,7 @@ async function main() {
     if (error) throw new Error(`${email} (equipe): ${error.message}`);
     console.log(`✓ ${fullName.padEnd(12)} ${role.padEnd(9)} ${email}`);
   }
-  console.log(`\nSenha de todas: ${PASSWORD}`);
+  console.log("\nSenha de todas: a de SAMPLE_TEAM_PASSWORD no .env.local.");
 }
 
 main().catch((error) => {
