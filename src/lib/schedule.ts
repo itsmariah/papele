@@ -37,3 +37,12 @@ export const formatWeekday = (day: string) => weekdayFormat.format(toDate(day));
 export const formatDayMonthDate = (day: string) => dayMonthFormat.format(toDate(day));
 /** "07/12/2026" */
 export const formatFullDate = (day: string) => fullFormat.format(toDate(day));
+
+/**
+ * Início e fim (exclusivo) do dia na loja, como instantes ISO — para filtrar
+ * `created_at`. Paraíba: UTC−3 sem horário de verão.
+ */
+export function storeDayBounds(day: string): [start: string, end: string] {
+  const start = Date.parse(`${day}T00:00:00-03:00`);
+  return [new Date(start).toISOString(), new Date(start + DAY_MS).toISOString()];
+}
