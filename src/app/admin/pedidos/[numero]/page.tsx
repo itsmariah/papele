@@ -6,24 +6,31 @@ import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
-import { formatCents, formatDateTime, formatPhone, formatTime, whatsAppDigits } from "@/lib/format";
+import { formatCents, formatDateTime, formatPhone, formatTime } from "@/lib/format";
 import { addressLines, isReservationActive } from "@/lib/orders/format";
 import { FULFILLMENT_LABELS, ORDER_STATUS_LABELS } from "@/lib/orders/labels";
+import { customerWhatsAppHref } from "@/lib/orders/whatsapp";
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { InternalNoteForm } from "./internal-note-form";
 import { OrderActions } from "./order-actions";
 
-type Props = { params: Promise<{ numero: string }> };
+type Props = {
+  params: Promise<{ numero: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Pedido #${(await params).numero}` };
 }
 
-export default async function AdminOrderPage({ params }: Props) {
+export default async function AdminOrderPage({ params, searchParams }: Props) {
   const { role } = await requirePermission("orders.view");
   const { numero } = await params;
   if (!/^\d{1,12}$/.test(numero)) notFound();
+  // Volta para a lista com a mesma aba/busca/página de onde veio (só aceita a própria lista).
+  const from = (await searchParams).de;
+  const backHref = typeof from === "string" && /^\/admin\/pedidos(\?[^\s]*)?$/.test(from) ? from : "/admin/pedidos";
 
   const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
   const { data: order } = await supabase
@@ -55,11 +62,12 @@ export default async function AdminOrderPage({ params }: Props) {
     : { data: [] };
   const nameOf = (id: string | null) => people?.find((p) => p.id === id)?.full_name || "Equipe";
 
-  const phoneDigits = whatsAppDigits(order.customer_phone);
-  const firstName = order.customer_name.split(" ")[0];
-  const customerWhatsApp = phoneDigits
-    ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${store.name}, sobre o seu pedido #${order.number}.`)}`
-    : null;
+  const customerWhatsApp = customerWhatsAppHref({
+    customerPhone: order.customer_phone,
+    customerName: order.customer_name,
+    number: order.number,
+    storeName: store.name,
+  });
   const awaiting = order.status === "awaiting_confirmation";
   const reservedUntil = order.reserved_until ? new Date(order.reserved_until) : null;
   const canUpdate = can(role, "orders.update_status");
@@ -67,7 +75,7 @@ export default async function AdminOrderPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link href="/admin/pedidos" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
+      <Link href={backHref} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
         <ArrowLeft className="size-4" /> Pedidos
       </Link>
 

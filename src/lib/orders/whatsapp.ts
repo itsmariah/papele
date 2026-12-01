@@ -1,5 +1,5 @@
 import type { Json } from "@/lib/supabase/database.types";
-import { formatCents } from "@/lib/format";
+import { formatCents, whatsAppDigits } from "@/lib/format";
 import { addressLines } from "./format";
 import type { FulfillmentMethod } from "./labels";
 
@@ -78,5 +78,14 @@ export function orderWhatsAppText(order: WhatsAppOrder, orderUrl: string) {
 export function whatsAppUrl(storeNumber: string | null | undefined, text: string) {
   const digits = storeNumber?.replace(/\D/g, "");
   if (!digits || digits.length < 12) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/** Link do WhatsApp do cliente com uma saudação sobre o pedido (painel). `null` se não houver telefone válido. */
+export function customerWhatsAppHref(order: { customerPhone: string | null; customerName: string; number: number; storeName: string }) {
+  const digits = whatsAppDigits(order.customerPhone);
+  if (!digits) return null;
+  const firstName = order.customerName.split(" ")[0];
+  const text = `Olá, ${firstName}! Aqui é da ${order.storeName}, sobre o seu pedido #${order.number}.`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }

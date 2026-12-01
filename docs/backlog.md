@@ -72,6 +72,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Atalho "Painel" na loja, visível só para a equipe
 - [x] Gestão de equipe e papéis pelo painel (proprietário), com audit_logs; ninguém altera o próprio acesso
 - [x] Escala de folgas (`/admin/folgas`): proprietário monta a semana, equipe consulta; envio da escala por e-mail (Resend)
+- [x] Aviso de pedido novo no painel (contador no menu e na aba, aviso flutuante, som opcional; consulta a cada 20 s) e ações rápidas na lista (confirmar/avançar, WhatsApp, tempo de espera)
 - [ ] Criar conta no Resend, verificar o domínio da loja e preencher `RESEND_API_KEY`/`EMAIL_FROM` (local e Vercel)
 
 ## Fase 8 — Campanhas e relatórios
