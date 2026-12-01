@@ -57,3 +57,16 @@ export async function loadStaffColors(): Promise<StaffColorMap> {
   if (error) console.error("store_members colors", error);
   return staffColorMap((data ?? []).map((m) => ({ userId: m.user_id, createdAt: m.created_at })));
 }
+
+/** Folgas (id + dia) entre duas datas, inclusive. Respeita o RLS de quem chama. */
+export async function loadDaysOffBetween(from: string, to: string): Promise<{ userId: string; day: string }[]> {
+  const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
+  const { data, error } = await supabase
+    .from("staff_days_off")
+    .select("user_id, day")
+    .eq("store_id", store.id)
+    .gte("day", from)
+    .lte("day", to);
+  if (error) console.error("staff_days_off range", error);
+  return (data ?? []).filter((r) => !isStoreClosed(r.day)).map((r) => ({ userId: r.user_id, day: r.day }));
+}

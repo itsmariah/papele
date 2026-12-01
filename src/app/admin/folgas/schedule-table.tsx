@@ -2,11 +2,11 @@
 
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Eraser, Mail, Store, X } from "lucide-react";
+import { AlertTriangle, Check, Copy, Eraser, Mail, Store, X } from "lucide-react";
 import { useConfirm } from "@/components/feedback/confirm-dialog";
 import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
-import { formatDayMonthDate, formatWeekday } from "@/lib/schedule";
+import { addDays, formatDayMonthDate, formatWeekday, isStoreClosed } from "@/lib/schedule";
 import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
 import { cn } from "@/lib/utils";
 import { saveWeekScheduleAction, sendScheduleEmailAction } from "./actions";
@@ -31,7 +31,14 @@ type Props = {
   canManage: boolean;
   myId: string;
   emailConfigured: boolean;
+  /** Folgas salvas da semana anterior (para "Copiar semana anterior"). */
+  previousWeek: { userId: string; day: string }[];
+  /** Folgas salvas no mês da semana (para a contagem por pessoa). */
+  month: { label: string; first: string; last: string; daysOff: { userId: string; day: string }[] };
 };
+
+/** Avisa quando mais de 1/3 da equipe folga no mesmo dia (e pelo menos 2 pessoas). */
+const isCrowded = (off: number, team: number) => off >= 2 && off > team / 3;
 
 export function ScheduleTable(props: Props) {
   return props.canManage ? <ScheduleEditor {...props} /> : <ScheduleView {...props} />;
@@ -58,7 +65,7 @@ function ScheduleView({ days, today, colors, myId }: Props) {
  * Proprietário: monta a semana em rascunho (só na tela). "Confirmar" grava tudo
  * de uma vez; "Limpar" esvazia a semana no rascunho.
  */
-function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailConfigured }: Props) {
+function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailConfigured, previousWeek, month }: Props) {
   const saved = useMemo<Draft>(() => Object.fromEntries(days.map((d) => [d.day, d.people.map((p) => p.userId)])), [days]);
   const [draft, setDraft] = useState<Draft>(saved);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +95,20 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
     notify("Semana limpa.", { description: "Confirme para salvar.", undo: () => setDraft(before) });
   };
 
+  // Mesmas folgas da semana anterior, dia a dia (só quem ainda está na equipe).
+  const copyPrevious = () => {
+    setError(null);
+    const before = draft;
+    const active = new Set(members.map((m) => m.userId));
+    const next: Draft = Object.fromEntries(days.map((d) => [d.day, []]));
+    for (const r of previousWeek) {
+      const day = addDays(r.day, 7);
+      if (day in next && !isStoreClosed(day) && active.has(r.userId)) next[day].push(r.userId);
+    }
+    setDraft(next);
+    notify("Semana anterior copiada.", { description: "Ajuste o que precisar e confirme.", undo: () => setDraft(before) });
+  };
+
   const save = () =>
     startTransition(async () => {
       setError(null);
@@ -105,6 +126,14 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
             : "Escala salva. Escolha as folgas e confirme."}
         </p>
         <div className="flex flex-wrap items-start gap-2">
+          <Button
+            variant="outline"
+            onClick={copyPrevious}
+            disabled={pending || previousWeek.length === 0}
+            title={previousWeek.length === 0 ? "A semana anterior não tem folgas." : undefined}
+          >
+            <Copy /> Copiar semana anterior
+          </Button>
           <Button variant="outline" onClick={clear} disabled={pending || isEmpty}>
             <Eraser /> Limpar
           </Button>
@@ -133,10 +162,14 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
             colors={colors}
             myId={myId}
             disabled={pending}
+            crowded={isCrowded((draft[d.day] ?? []).length, members.length)}
+            teamSize={members.length}
             onChange={(ids) => update(d.day, ids)}
           />
         ))}
       </TableShell>
+
+      <TeamLegend members={members} colors={colors} myId={myId} draft={draft} weekDays={days.map((d) => d.day)} month={month} />
     </div>
   );
 }
@@ -151,6 +184,8 @@ function EditableDay({
   colors,
   myId,
   disabled,
+  crowded,
+  teamSize,
   onChange,
 }: {
   day: string;
@@ -162,6 +197,8 @@ function EditableDay({
   colors: StaffColorMap;
   myId: string;
   disabled: boolean;
+  crowded: boolean;
+  teamSize: number;
   onChange: (ids: string[]) => void;
 }) {
   const selectId = useId();
@@ -172,7 +209,12 @@ function EditableDay({
   const available = members.filter((m) => !ids.includes(m.userId));
 
   return (
-    <DayRow day={day} closed={closed} isToday={isToday}>
+    <DayRow
+      day={day}
+      closed={closed}
+      isToday={isToday}
+      warning={crowded ? `${people.length} de ${teamSize} pessoas de folga neste dia` : undefined}
+    >
       {people.map((p) => (
         <PersonChip
           key={p.userId}
@@ -232,16 +274,23 @@ function DayRow({
   day,
   closed,
   isToday,
+  warning,
   children,
 }: {
   day: string;
   closed: boolean;
   isToday: boolean;
+  /** Aviso do dia (ex.: muita gente de folga). */
+  warning?: string;
   children: React.ReactNode;
 }) {
   return (
     <tr
-      className={cn(isToday && "bg-primary/5", closed && "bg-muted/40 text-muted-foreground")}
+      className={cn(
+        isToday && "bg-primary/5",
+        warning && "bg-amber-50 dark:bg-amber-400/10",
+        closed && "bg-muted/40 text-muted-foreground",
+      )}
       aria-current={isToday ? "date" : undefined}
     >
       <th scope="row" className="px-3 py-3 text-left align-top font-medium sm:px-4">
@@ -257,7 +306,14 @@ function DayRow({
             <Store className="size-4" aria-hidden /> Loja fechada
           </span>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">{children}</div>
+          <>
+            <div className="flex flex-wrap items-center gap-2">{children}</div>
+            {warning && (
+              <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                <AlertTriangle className="size-3.5" aria-hidden /> {warning}
+              </p>
+            )}
+          </>
         )}
       </td>
     </tr>
@@ -302,6 +358,66 @@ function PersonChip({
         </Button>
       )}
     </span>
+  );
+}
+
+/**
+ * Legenda da equipe: cor de cada pessoa e quantas folgas ela tem na semana e no
+ * mês, já contando o rascunho (o que ainda não foi confirmado).
+ */
+function TeamLegend({
+  members,
+  colors,
+  myId,
+  draft,
+  weekDays,
+  month,
+}: {
+  members: ScheduleMember[];
+  colors: StaffColorMap;
+  myId: string;
+  draft: Draft;
+  weekDays: string[];
+  month: Props["month"];
+}) {
+  if (members.length === 0) return null;
+  const inWeek = new Set(weekDays);
+  const count = (userId: string) => {
+    const week = weekDays.filter((day) => draft[day]?.includes(userId));
+    const monthOutsideWeek = month.daysOff.filter((r) => r.userId === userId && !inWeek.has(r.day)).length;
+    const monthInWeek = week.filter((day) => day >= month.first && day <= month.last).length;
+    return { week: week.length, month: monthOutsideWeek + monthInWeek };
+  };
+
+  return (
+    <section aria-labelledby="legenda-equipe" className="rounded-xl border bg-background p-4">
+      <h2 id="legenda-equipe" className="mb-3 text-sm font-medium">
+        Equipe <span className="font-normal text-muted-foreground">· folgas na semana / em {month.label}</span>
+      </h2>
+      <ul className="flex flex-wrap gap-2">
+        {members.map((m) => {
+          const c = count(m.userId);
+          return (
+            <li
+              key={m.userId}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full border py-0.5 pr-1 pl-3 text-sm font-medium",
+                staffColor(colors, m.userId).className,
+                m.userId === myId && "ring-2 ring-primary/40",
+              )}
+            >
+              {m.name}
+              <span
+                className="rounded-full bg-background/70 px-2 text-xs font-normal tabular-nums dark:bg-black/20"
+                aria-label={`${c.week} na semana, ${c.month} em ${month.label}`}
+              >
+                {c.week} / {c.month}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

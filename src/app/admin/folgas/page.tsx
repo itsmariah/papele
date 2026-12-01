@@ -5,11 +5,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { isEmailConfigured } from "@/lib/email";
-import { addDays, formatDayMonthDate, formatFullDate, isIsoDate, todayInStore, weekStart } from "@/lib/schedule";
+import { addDays, formatDayMonthDate, formatFullDate, formatMonth, isIsoDate, monthBounds, todayInStore, weekStart } from "@/lib/schedule";
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { loadStaffColors, loadWeekSchedule } from "./data";
+import { loadDaysOffBetween, loadStaffColors, loadWeekSchedule } from "./data";
 import { ScheduleTable, type ScheduleMember } from "./schedule-table";
 
 export const metadata: Metadata = { title: "Folgas" };
@@ -25,10 +25,14 @@ export default async function DaysOffPage({ searchParams }: Props) {
   const param = (await searchParams).semana;
   const start = isIsoDate(param) ? weekStart(param) : thisWeek;
 
-  const [schedule, members, colors] = await Promise.all([
+  // Mês da semana = mês da quinta-feira (onde cai a maior parte dos dias).
+  const [monthFirst, monthLast] = monthBounds(addDays(start, 3));
+  const [schedule, members, colors, previousWeek, monthDaysOff] = await Promise.all([
     loadWeekSchedule(start),
     canManage ? loadMembers() : [],
     loadStaffColors(),
+    canManage ? loadDaysOffBetween(addDays(start, -7), addDays(start, -1)) : [],
+    canManage ? loadDaysOffBetween(monthFirst, monthLast) : [],
   ]);
 
   const weekHref = (day: string) => (day === thisWeek ? "/admin/folgas" : `/admin/folgas?semana=${day}`);
@@ -72,6 +76,8 @@ export default async function DaysOffPage({ searchParams }: Props) {
       <ScheduleTable
         key={start}
         weekStart={start}
+        previousWeek={previousWeek}
+        month={{ label: formatMonth(monthFirst), first: monthFirst, last: monthLast, daysOff: monthDaysOff }}
         emailConfigured={isEmailConfigured()}
         days={schedule.days}
         today={today}
