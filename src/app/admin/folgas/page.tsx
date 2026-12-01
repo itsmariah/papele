@@ -10,7 +10,7 @@ import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { loadStaffColors, loadWeekSchedule } from "./data";
-import { ScheduleTable, SendScheduleButton, type ScheduleMember } from "./schedule-table";
+import { ScheduleTable, type ScheduleMember } from "./schedule-table";
 
 export const metadata: Metadata = { title: "Folgas" };
 
@@ -39,10 +39,9 @@ export default async function DaysOffPage({ searchParams }: Props) {
         <div>
           <h1 className="font-heading text-2xl font-semibold">Escala de folgas</h1>
           <p className="text-sm text-muted-foreground">
-            {canManage ? "Monte a semana e envie a escala para a equipe por e-mail." : "Quem folga em cada dia da semana."}
+            {canManage ? "Monte a semana, confirme e envie a escala para a equipe por e-mail." : "Quem folga em cada dia da semana."}
           </p>
         </div>
-        {canManage && <SendScheduleButton weekStart={start} emailConfigured={isEmailConfigured()} />}
       </div>
 
       <nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Semanas">
@@ -71,6 +70,9 @@ export default async function DaysOffPage({ searchParams }: Props) {
       )}
 
       <ScheduleTable
+        key={start}
+        weekStart={start}
+        emailConfigured={isEmailConfigured()}
         days={schedule.days}
         today={today}
         members={members}

@@ -6,24 +6,23 @@ import { siteConfig } from "@/config/site";
 import type { ActionResult } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/session";
 import { escapeHtml, isEmailConfigured, sendEmails } from "@/lib/email";
-import { addDays, formatDayMonthDate, formatFullDate, formatWeekday, isIsoDate, isStoreClosed, weekStart } from "@/lib/schedule";
+import { addDays, formatDayMonthDate, formatFullDate, formatWeekday, isIsoDate, isStoreClosed, weekDays, weekStart } from "@/lib/schedule";
 import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { loadStaffColors, loadWeekSchedule } from "./data";
 
-const dayOffSchema = z.object({
-  userId: z.uuid(),
-  day: z.string().refine(isIsoDate, "Data inválida."),
+const weekSchema = z.object({
+  start: z.string().refine((v) => isIsoDate(v) && weekStart(v) === v, "Semana inválida."),
+  // Dia ("AAAA-MM-DD") → pessoas de folga. Dias ausentes = ninguém de folga.
+  days: z.record(z.string(), z.array(z.uuid()).max(100)),
 });
-export type DayOffInput = z.input<typeof dayOffSchema>;
+export type SaveWeekInput = z.input<typeof weekSchema>;
 
 function dayOffError(error: { code?: string }): string {
   switch (error.code) {
-    case "23505":
-      return "Esta pessoa já está de folga neste dia.";
     case "23503":
-      return "Esta pessoa não faz mais parte da equipe.";
+      return "Alguém da escala não faz mais parte da equipe. Recarregue a página.";
     case "42501":
       return "Só o proprietário pode montar a escala.";
     default:
@@ -31,42 +30,76 @@ function dayOffError(error: { code?: string }): string {
   }
 }
 
-export async function addDayOffAction(input: DayOffInput): Promise<ActionResult> {
+/**
+ * Confirma a escala da semana: grava exatamente o que veio (inclui e remove só a
+ * diferença em relação ao banco). Domingo e dias fora da semana são recusados.
+ */
+export async function saveWeekScheduleAction(input: SaveWeekInput): Promise<ActionResult> {
   await requirePermission("schedule.manage");
-  const parsed = dayOffSchema.safeParse(input);
+  const parsed = weekSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Dados inválidos." };
-  if (isStoreClosed(parsed.data.day)) return { ok: false, error: "A loja fica fechada aos domingos." };
+  const { start, days } = parsed.data;
 
-  const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
-  const { error } = await supabase
-    .from("staff_days_off")
-    .insert({ store_id: store.id, user_id: parsed.data.userId, day: parsed.data.day });
-  if (error) {
-    if (!["23505", "23503", "42501"].includes(error.code)) console.error("staff_days_off insert", error);
-    return { ok: false, error: dayOffError(error) };
+  const week = new Set(weekDays(start));
+  const wanted = new Set<string>();
+  for (const [day, userIds] of Object.entries(days)) {
+    if (!week.has(day)) return { ok: false, error: "Dados inválidos." };
+    if (userIds.length && isStoreClosed(day)) return { ok: false, error: "A loja fica fechada aos domingos." };
+    for (const userId of userIds) wanted.add(`${day}|${userId}`);
   }
-  revalidatePath("/admin/folgas");
-  return { ok: true };
-}
-
-export async function removeDayOffAction(input: DayOffInput): Promise<ActionResult> {
-  await requirePermission("schedule.manage");
-  const parsed = dayOffSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Dados inválidos." };
 
   const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
-  const { error } = await supabase
+  const { data: current, error: loadError } = await supabase
     .from("staff_days_off")
-    .delete()
+    .select("user_id, day")
     .eq("store_id", store.id)
-    .eq("user_id", parsed.data.userId)
-    .eq("day", parsed.data.day);
-  if (error) {
-    console.error("staff_days_off delete", error);
-    return { ok: false, error: dayOffError(error) };
+    .gte("day", start)
+    .lte("day", addDays(start, 6));
+  if (loadError) {
+    console.error("staff_days_off load", loadError);
+    return { ok: false, error: dayOffError(loadError) };
   }
+
+  const existing = new Set(current.map((r) => `${r.day}|${r.user_id}`));
+  const toAdd = [...wanted].filter((key) => !existing.has(key));
+  const toRemove = [...existing].filter((key) => !wanted.has(key));
+
+  if (toAdd.length) {
+    const { error } = await supabase.from("staff_days_off").upsert(
+      toAdd.map((key) => {
+        const [day, user_id] = key.split("|");
+        return { store_id: store.id, day, user_id };
+      }),
+      { onConflict: "store_id,day,user_id", ignoreDuplicates: true },
+    );
+    if (error) {
+      if (!["23503", "42501"].includes(error.code)) console.error("staff_days_off insert", error);
+      return { ok: false, error: dayOffError(error) };
+    }
+  }
+
+  // Uma remoção por dia (no máximo 7).
+  const removeByDay = new Map<string, string[]>();
+  for (const key of toRemove) {
+    const [day, userId] = key.split("|");
+    removeByDay.set(day, [...(removeByDay.get(day) ?? []), userId]);
+  }
+  for (const [day, userIds] of removeByDay) {
+    const { error } = await supabase
+      .from("staff_days_off")
+      .delete()
+      .eq("store_id", store.id)
+      .eq("day", day)
+      .in("user_id", userIds);
+    if (error) {
+      console.error("staff_days_off delete", error);
+      return { ok: false, error: dayOffError(error) };
+    }
+  }
+
   revalidatePath("/admin/folgas");
-  return { ok: true };
+  const changes = toAdd.length + toRemove.length;
+  return { ok: true, message: changes ? "Escala confirmada." : "Nada mudou na escala." };
 }
 
 /** Envia a escala da semana para o e-mail de cada pessoa ativa da equipe (exceto o acesso técnico). */

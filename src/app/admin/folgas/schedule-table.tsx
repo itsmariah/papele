@@ -1,34 +1,213 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
-import { Mail, Store, X } from "lucide-react";
+import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import { Check, Eraser, Mail, Store, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDayMonthDate, formatWeekday } from "@/lib/schedule";
 import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
 import { cn } from "@/lib/utils";
-import { addDayOffAction, removeDayOffAction, sendScheduleEmailAction } from "./actions";
+import { saveWeekScheduleAction, sendScheduleEmailAction } from "./actions";
 import type { ScheduleDay } from "./data";
 
 export type ScheduleMember = { userId: string; name: string };
 
-const selectClass =
-  "h-8 rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60";
+/** Dia → pessoas de folga (ids). */
+type Draft = Record<string, string[]>;
 
-export function ScheduleTable({
-  days,
-  today,
-  members,
-  colors,
-  canManage,
-  myId,
-}: {
+const selectClass =
+  "h-8 rounded-lg border border-input bg-background px-2 text-sm text-muted-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60";
+
+const UNSAVED_WARNING = "Há alterações na escala que ainda não foram confirmadas. Sair mesmo assim?";
+
+type Props = {
+  weekStart: string;
   days: ScheduleDay[];
   today: string;
   members: ScheduleMember[];
   colors: StaffColorMap;
   canManage: boolean;
   myId: string;
+  emailConfigured: boolean;
+};
+
+export function ScheduleTable(props: Props) {
+  return props.canManage ? <ScheduleEditor {...props} /> : <ScheduleView {...props} />;
+}
+
+/** Equipe: só consulta a escala salva. */
+function ScheduleView({ days, today, colors, myId }: Props) {
+  return (
+    <TableShell>
+      {days.map((d) => (
+        <DayRow key={d.day} day={d.day} closed={d.closed} isToday={d.day === today}>
+          {d.people.length === 0 ? (
+            <span className="text-muted-foreground">Ninguém de folga</span>
+          ) : (
+            d.people.map((p) => <PersonChip key={p.userId} {...p} colors={colors} isMe={p.userId === myId} />)
+          )}
+        </DayRow>
+      ))}
+    </TableShell>
+  );
+}
+
+/**
+ * Proprietário: monta a semana em rascunho (só na tela). "Confirmar" grava tudo
+ * de uma vez; "Limpar" esvazia a semana no rascunho.
+ */
+function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailConfigured }: Props) {
+  const saved = useMemo<Draft>(() => Object.fromEntries(days.map((d) => [d.day, d.people.map((p) => p.userId)])), [days]);
+  const [draft, setDraft] = useState<Draft>(saved);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  // Nomes de quem está na equipe e de quem já estava na escala salva.
+  const names = useMemo(() => {
+    const map = new Map(days.flatMap((d) => d.people.map((p) => [p.userId, p.name] as const)));
+    for (const m of members) map.set(m.userId, m.name);
+    return map;
+  }, [days, members]);
+
+  const changes = countChanges(saved, draft);
+  const dirty = changes > 0;
+  const isEmpty = Object.values(draft).every((ids) => ids.length === 0);
+  useUnsavedChangesGuard(dirty);
+
+  const update = (day: string, ids: string[]) => {
+    setMessage(null);
+    setError(null);
+    setDraft((prev) => ({ ...prev, [day]: ids }));
+  };
+
+  const clear = () => {
+    setMessage(null);
+    setError(null);
+    setDraft(Object.fromEntries(days.map((d) => [d.day, []])));
+  };
+
+  const confirm = () =>
+    startTransition(async () => {
+      setError(null);
+      setMessage(null);
+      const result = await saveWeekScheduleAction({ start: weekStart, days: draft });
+      if (result.ok) setMessage(result.message ?? "Escala confirmada.");
+      else setError(result.error);
+    });
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className={cn("text-sm", dirty ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")} role="status">
+          {dirty
+            ? `${changes} ${changes === 1 ? "alteração" : "alterações"} sem confirmar`
+            : message ?? "Escala salva. Escolha as folgas e confirme."}
+        </p>
+        <div className="flex flex-wrap items-start gap-2">
+          <Button variant="outline" onClick={clear} disabled={pending || isEmpty}>
+            <Eraser /> Limpar
+          </Button>
+          <Button onClick={confirm} disabled={pending || !dirty}>
+            <Check /> {pending ? "Confirmando…" : "Confirmar"}
+          </Button>
+          <SendScheduleButton weekStart={weekStart} emailConfigured={emailConfigured} blocked={dirty || pending} />
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <TableShell>
+        {days.map((d) => (
+          <EditableDay
+            key={d.day}
+            day={d.day}
+            closed={d.closed}
+            isToday={d.day === today}
+            ids={draft[d.day] ?? []}
+            names={names}
+            members={members}
+            colors={colors}
+            myId={myId}
+            disabled={pending}
+            onChange={(ids) => update(d.day, ids)}
+          />
+        ))}
+      </TableShell>
+    </div>
+  );
+}
+
+function EditableDay({
+  day,
+  closed,
+  isToday,
+  ids,
+  names,
+  members,
+  colors,
+  myId,
+  disabled,
+  onChange,
+}: {
+  day: string;
+  closed: boolean;
+  isToday: boolean;
+  ids: string[];
+  names: Map<string, string>;
+  members: ScheduleMember[];
+  colors: StaffColorMap;
+  myId: string;
+  disabled: boolean;
+  onChange: (ids: string[]) => void;
 }) {
+  const selectId = useId();
+  const label = `${formatWeekday(day)}, ${formatDayMonthDate(day)}`;
+  const people = ids
+    .map((userId) => ({ userId, name: names.get(userId) || "Sem nome" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const available = members.filter((m) => !ids.includes(m.userId));
+
+  return (
+    <DayRow day={day} closed={closed} isToday={isToday}>
+      {people.map((p) => (
+        <PersonChip
+          key={p.userId}
+          {...p}
+          colors={colors}
+          isMe={p.userId === myId}
+          onRemove={disabled ? undefined : () => onChange(ids.filter((id) => id !== p.userId))}
+          removeLabel={`Tirar a folga de ${p.name} em ${label}`}
+        />
+      ))}
+      {available.length > 0 && (
+        <>
+          <label htmlFor={selectId} className="sr-only">
+            Adicionar folga em {label}
+          </label>
+          <select
+            id={selectId}
+            value=""
+            disabled={disabled}
+            className={selectClass}
+            onChange={(e) => e.target.value && onChange([...ids, e.target.value])}
+          >
+            <option value="">+ Adicionar folga</option>
+            {available.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+    </DayRow>
+  );
+}
+
+function TableShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-xl border bg-background">
       <table className="w-full text-sm">
@@ -42,19 +221,7 @@ export function ScheduleTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y">
-          {days.map((d) => (
-            <DayRow
-              key={d.day}
-              day={d}
-              isToday={d.day === today}
-              members={members}
-              colors={colors}
-              canManage={canManage}
-              myId={myId}
-            />
-          ))}
-        </tbody>
+        <tbody className="divide-y">{children}</tbody>
       </table>
     </div>
   );
@@ -62,122 +229,130 @@ export function ScheduleTable({
 
 function DayRow({
   day,
+  closed,
   isToday,
-  members,
-  colors,
-  canManage,
-  myId,
+  children,
 }: {
-  day: ScheduleDay;
+  day: string;
+  closed: boolean;
   isToday: boolean;
-  members: ScheduleMember[];
-  colors: StaffColorMap;
-  canManage: boolean;
-  myId: string;
+  children: React.ReactNode;
 }) {
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const selectId = useId();
-  const label = `${formatWeekday(day.day)}, ${formatDayMonthDate(day.day)}`;
-  const available = members.filter((m) => !day.people.some((p) => p.userId === m.userId));
-
-  const run = (action: () => Promise<{ ok: boolean; error?: string }>) =>
-    startTransition(async () => {
-      setError(null);
-      const result = await action();
-      if (!result.ok) setError(result.error ?? "Não foi possível salvar.");
-    });
-
   return (
     <tr
-      className={cn(isToday && "bg-primary/5", day.closed && "bg-muted/40 text-muted-foreground")}
+      className={cn(isToday && "bg-primary/5", closed && "bg-muted/40 text-muted-foreground")}
       aria-current={isToday ? "date" : undefined}
     >
       <th scope="row" className="px-4 py-3 text-left align-top font-medium">
-        <span className="capitalize">{formatWeekday(day.day)}</span>
+        <span className="capitalize">{formatWeekday(day)}</span>
         <span className="block text-xs font-normal text-muted-foreground">
-          {formatDayMonthDate(day.day)}
+          {formatDayMonthDate(day)}
           {isToday && " · hoje"}
         </span>
       </th>
       <td className="px-4 py-3 align-top">
-        {day.closed ? (
+        {closed ? (
           <span className="inline-flex items-center gap-1.5 text-sm italic">
             <Store className="size-4" aria-hidden /> Loja fechada
           </span>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {day.people.length === 0 && !canManage && <span className="text-muted-foreground">Ninguém de folga</span>}
-            {day.people.map((p) => (
-              <span
-                key={p.userId}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full border py-0.5 pl-3 text-sm font-medium",
-                  staffColor(colors, p.userId).className,
-                  canManage ? "pr-1" : "pr-3",
-                  p.userId === myId && "ring-2 ring-primary/40",
-                )}
-              >
-                {p.name}
-                {p.userId === myId && <span className="text-xs font-normal opacity-75">(você)</span>}
-                {canManage && (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="rounded-full text-current hover:bg-black/10 dark:hover:bg-white/10"
-                    disabled={pending}
-                    aria-label={`Tirar a folga de ${p.name} em ${label}`}
-                    onClick={() => run(() => removeDayOffAction({ userId: p.userId, day: day.day }))}
-                  >
-                    <X />
-                  </Button>
-                )}
-              </span>
-            ))}
-
-            {canManage && available.length > 0 && (
-              <>
-                <label htmlFor={selectId} className="sr-only">
-                  Adicionar folga em {label}
-                </label>
-                <select
-                  id={selectId}
-                  value=""
-                  disabled={pending}
-                  className={cn(selectClass, "text-muted-foreground")}
-                  onChange={(e) => {
-                    const userId = e.target.value;
-                    if (userId) run(() => addDayOffAction({ userId, day: day.day }));
-                  }}
-                >
-                  <option value="">+ Adicionar folga</option>
-                  {available.map((m) => (
-                    <option key={m.userId} value={m.userId}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="mt-1 text-sm text-destructive">
-            {error}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">{children}</div>
         )}
       </td>
     </tr>
   );
 }
 
-export function SendScheduleButton({ weekStart, emailConfigured }: { weekStart: string; emailConfigured: boolean }) {
+function PersonChip({
+  userId,
+  name,
+  colors,
+  isMe,
+  onRemove,
+  removeLabel,
+}: {
+  userId: string;
+  name: string;
+  colors: StaffColorMap;
+  isMe: boolean;
+  onRemove?: () => void;
+  removeLabel?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border py-0.5 pl-3 text-sm font-medium",
+        staffColor(colors, userId).className,
+        onRemove ? "pr-1" : "pr-3",
+        isMe && "ring-2 ring-primary/40",
+      )}
+    >
+      {name}
+      {isMe && <span className="text-xs font-normal opacity-75">(você)</span>}
+      {onRemove && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-full text-current hover:bg-black/10 dark:hover:bg-white/10"
+          aria-label={removeLabel}
+          onClick={onRemove}
+        >
+          <X />
+        </Button>
+      )}
+    </span>
+  );
+}
+
+/** Quantas folgas entram ou saem em relação à escala salva. */
+function countChanges(saved: Draft, draft: Draft) {
+  let changes = 0;
+  for (const day of new Set([...Object.keys(saved), ...Object.keys(draft)])) {
+    const before = new Set(saved[day] ?? []);
+    const after = new Set(draft[day] ?? []);
+    for (const id of after) if (!before.has(id)) changes++;
+    for (const id of before) if (!after.has(id)) changes++;
+  }
+  return changes;
+}
+
+/** Avisa antes de sair da página (fechar aba ou clicar num link) com rascunho não confirmado. */
+function useUnsavedChangesGuard(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank") return;
+      if (!window.confirm(UNSAVED_WARNING)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
+}
+
+function SendScheduleButton({
+  weekStart,
+  emailConfigured,
+  blocked,
+}: {
+  weekStart: string;
+  emailConfigured: boolean;
+  blocked: boolean;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const send = () => {
-    if (!confirm("Enviar a escala desta semana por e-mail para toda a equipe?")) return;
+    if (!window.confirm("Enviar a escala desta semana por e-mail para toda a equipe?")) return;
     startTransition(async () => {
       setError(null);
       setMessage(null);
@@ -187,20 +362,23 @@ export function SendScheduleButton({ weekStart, emailConfigured }: { weekStart: 
     });
   };
 
+  const hint = !emailConfigured
+    ? "Envio de e-mail ainda não configurado."
+    : blocked
+      ? "Confirme a escala antes de enviar."
+      : null;
+
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button onClick={send} disabled={pending || !emailConfigured}>
+      <Button variant="outline" onClick={send} disabled={pending || blocked || !emailConfigured} title={hint ?? undefined}>
         <Mail /> {pending ? "Enviando…" : "Enviar por e-mail"}
       </Button>
-      {!emailConfigured && <p className="text-xs text-muted-foreground">Envio de e-mail ainda não configurado.</p>}
-      {message && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
+      {(hint || message || error) && (
+        <p
+          role={error ? "alert" : "status"}
+          className={cn("max-w-56 text-right text-xs", error ? "text-destructive" : "text-muted-foreground")}
+        >
+          {error ?? message ?? hint}
         </p>
       )}
     </div>
