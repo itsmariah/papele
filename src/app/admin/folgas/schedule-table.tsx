@@ -37,6 +37,18 @@ type Props = {
   month: { label: string; first: string; last: string; daysOff: { userId: string; day: string }[] };
 };
 
+/** Arrastar e soltar: quem está sendo arrastado e de qual dia (null = da legenda). */
+const DRAG_TYPE = "application/x-papele-folga";
+type DragPayload = { userId: string; from: string | null };
+type Dnd = {
+  dragging: DragPayload | null;
+  over: string | null;
+  start: (e: React.DragEvent, payload: DragPayload) => void;
+  end: () => void;
+  /** Props de área de soltar: um dia ou a legenda (null = remover a folga). */
+  zone: (target: string | null, enabled: boolean) => React.HTMLAttributes<HTMLElement>;
+};
+
 /** Avisa quando mais de 1/3 da equipe folga no mesmo dia (e pelo menos 2 pessoas). */
 const isCrowded = (off: number, team: number) => off >= 2 && off > team / 3;
 
@@ -109,6 +121,63 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
     notify("Semana anterior copiada.", { description: "Ajuste o que precisar e confirme.", undo: () => setDraft(before) });
   };
 
+  /**
+   * Solta alguém: da legenda num dia = adiciona; de um dia em outro = move;
+   * de um dia na legenda = remove. Tudo no rascunho.
+   */
+  const drop = ({ userId, from }: DragPayload, target: string | null) => {
+    if (from === target) return;
+    setError(null);
+    setDraft((prev) => {
+      const next = { ...prev };
+      if (from) next[from] = (next[from] ?? []).filter((id) => id !== userId);
+      if (target && !(next[target] ?? []).includes(userId)) next[target] = [...(next[target] ?? []), userId];
+      return next;
+    });
+  };
+
+  const [dragging, setDragging] = useState<DragPayload | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const LEGEND = "__legenda__";
+  const dnd: Dnd = {
+    dragging,
+    over,
+    start: (e, payload) => {
+      e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(payload));
+      e.dataTransfer.effectAllowed = "move";
+      setDragging(payload);
+    },
+    end: () => {
+      setDragging(null);
+      setOver(null);
+    },
+    zone: (target, enabled) => {
+      const key = target ?? LEGEND;
+      if (!enabled || pending) return {};
+      return {
+        onDragOver: (e) => {
+          if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          if (over !== key) setOver(key);
+        },
+        onDragLeave: (e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === key ? null : o));
+        },
+        onDrop: (e) => {
+          e.preventDefault();
+          setOver(null);
+          setDragging(null);
+          try {
+            drop(JSON.parse(e.dataTransfer.getData(DRAG_TYPE)) as DragPayload, target);
+          } catch {
+            // Não era um nome da escala.
+          }
+        },
+      };
+    },
+  };
+
   const save = () =>
     startTransition(async () => {
       setError(null);
@@ -149,6 +218,17 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
         </p>
       )}
 
+      <TeamLegend
+        members={members}
+        colors={colors}
+        myId={myId}
+        draft={draft}
+        weekDays={days.map((d) => d.day)}
+        month={month}
+        dnd={dnd}
+        disabled={pending}
+      />
+
       <TableShell>
         {days.map((d) => (
           <EditableDay
@@ -164,12 +244,11 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
             disabled={pending}
             crowded={isCrowded((draft[d.day] ?? []).length, members.length)}
             teamSize={members.length}
+            dnd={dnd}
             onChange={(ids) => update(d.day, ids)}
           />
         ))}
       </TableShell>
-
-      <TeamLegend members={members} colors={colors} myId={myId} draft={draft} weekDays={days.map((d) => d.day)} month={month} />
     </div>
   );
 }
@@ -186,6 +265,7 @@ function EditableDay({
   disabled,
   crowded,
   teamSize,
+  dnd,
   onChange,
 }: {
   day: string;
@@ -199,6 +279,7 @@ function EditableDay({
   disabled: boolean;
   crowded: boolean;
   teamSize: number;
+  dnd: Dnd;
   onChange: (ids: string[]) => void;
 }) {
   const selectId = useId();
@@ -214,6 +295,9 @@ function EditableDay({
       closed={closed}
       isToday={isToday}
       warning={crowded ? `${people.length} de ${teamSize} pessoas de folga neste dia` : undefined}
+      dropZone={dnd.zone(day, !closed)}
+      dropActive={dnd.over === day}
+      dropHint={dnd.dragging !== null && dnd.dragging.from !== day && !closed}
     >
       {people.map((p) => (
         <PersonChip
@@ -221,6 +305,9 @@ function EditableDay({
           {...p}
           colors={colors}
           isMe={p.userId === myId}
+          onDragStart={disabled ? undefined : (e) => dnd.start(e, { userId: p.userId, from: day })}
+          onDragEnd={dnd.end}
+          dragging={dnd.dragging?.userId === p.userId && dnd.dragging.from === day}
           onRemove={disabled ? undefined : () => onChange(ids.filter((id) => id !== p.userId))}
           removeLabel={`Tirar a folga de ${p.name} em ${label}`}
         />
@@ -275,6 +362,9 @@ function DayRow({
   closed,
   isToday,
   warning,
+  dropZone,
+  dropActive,
+  dropHint,
   children,
 }: {
   day: string;
@@ -282,14 +372,22 @@ function DayRow({
   isToday: boolean;
   /** Aviso do dia (ex.: muita gente de folga). */
   warning?: string;
+  /** Arrastar e soltar (só no editor). */
+  dropZone?: React.HTMLAttributes<HTMLElement>;
+  dropActive?: boolean;
+  dropHint?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <tr
+      {...dropZone}
       className={cn(
+        "transition-colors",
         isToday && "bg-primary/5",
         warning && "bg-amber-50 dark:bg-amber-400/10",
         closed && "bg-muted/40 text-muted-foreground",
+        dropHint && "outline-2 -outline-offset-2 outline-dashed outline-primary/30",
+        dropActive && "bg-primary/10 outline-primary",
       )}
       aria-current={isToday ? "date" : undefined}
     >
@@ -327,6 +425,9 @@ function PersonChip({
   isMe,
   onRemove,
   removeLabel,
+  onDragStart,
+  onDragEnd,
+  dragging,
 }: {
   userId: string;
   name: string;
@@ -334,14 +435,23 @@ function PersonChip({
   isMe: boolean;
   onRemove?: () => void;
   removeLabel?: string;
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: () => void;
+  dragging?: boolean;
 }) {
   return (
     <span
+      draggable={Boolean(onDragStart)}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      title={onDragStart ? "Arraste para outro dia ou de volta para a equipe" : undefined}
       className={cn(
         "inline-flex items-center gap-1 rounded-full border py-0.5 pl-3 text-sm font-medium",
         staffColor(colors, userId).className,
         onRemove ? "pr-1" : "pr-3",
         isMe && "ring-2 ring-primary/40",
+        onDragStart && "cursor-grab active:cursor-grabbing",
+        dragging && "opacity-40",
       )}
     >
       {name}
@@ -372,6 +482,8 @@ function TeamLegend({
   draft,
   weekDays,
   month,
+  dnd,
+  disabled,
 }: {
   members: ScheduleMember[];
   colors: StaffColorMap;
@@ -379,6 +491,8 @@ function TeamLegend({
   draft: Draft;
   weekDays: string[];
   month: Props["month"];
+  dnd: Dnd;
+  disabled: boolean;
 }) {
   if (members.length === 0) return null;
   const inWeek = new Set(weekDays);
@@ -389,21 +503,42 @@ function TeamLegend({
     return { week: week.length, month: monthOutsideWeek + monthInWeek };
   };
 
+  // A legenda recebe nomes arrastados de um dia (para tirar a folga).
+  const fromDay = dnd.dragging?.from != null;
   return (
-    <section aria-labelledby="legenda-equipe" className="rounded-xl border bg-background p-4">
-      <h2 id="legenda-equipe" className="mb-3 text-sm font-medium">
+    <section
+      aria-labelledby="legenda-equipe"
+      {...dnd.zone(null, fromDay)}
+      className={cn(
+        "rounded-xl border bg-background p-4 transition-colors",
+        fromDay && "border-dashed border-destructive/50",
+        fromDay && dnd.over === "__legenda__" && "bg-destructive/5",
+      )}
+    >
+      <h2 id="legenda-equipe" className="mb-1 text-sm font-medium">
         Equipe <span className="font-normal text-muted-foreground">· folgas na semana / em {month.label}</span>
       </h2>
+      <p className="mb-3 text-xs text-muted-foreground">
+        {fromDay
+          ? "Solte aqui para tirar a folga."
+          : "Arraste um nome para um dia para dar folga; entre dias para mudar; de volta para cá para tirar."}
+      </p>
       <ul className="flex flex-wrap gap-2">
         {members.map((m) => {
           const c = count(m.userId);
           return (
             <li
               key={m.userId}
+              draggable={!disabled}
+              onDragStart={(e) => dnd.start(e, { userId: m.userId, from: null })}
+              onDragEnd={dnd.end}
+              title="Arraste para um dia para dar folga"
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border py-0.5 pr-1 pl-3 text-sm font-medium",
                 staffColor(colors, m.userId).className,
                 m.userId === myId && "ring-2 ring-primary/40",
+                !disabled && "cursor-grab active:cursor-grabbing",
+                dnd.dragging?.userId === m.userId && dnd.dragging.from === null && "opacity-40",
               )}
             >
               {m.name}
