@@ -194,6 +194,15 @@
       linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
     background-size: 1.5rem 1.5rem;
   }
+  /* Quadriculado bem suave (fundo do painel: não compete com o texto). */
+  .paper-grid-soft {
+    --soft-line: color-mix(in oklch, var(--paper-line) 40%, transparent);
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--soft-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--soft-line) 1px, transparent 1px);
+    background-size: 1.5rem 1.5rem;
+  }
   /* Fita washi: faixa translúcida com pontas "rasgadas". */
   .washi {
     display: block;

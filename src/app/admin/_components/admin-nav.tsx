@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CommandPalette } from "./command-palette";
 import { NewOrderNotice, OrderSoundToggle, useOrdersPulse } from "./orders-pulse";
 
 export type AdminNavKey = "dashboard" | "orders" | "products" | "categories" | "inventory" | "customers" | "schedule" | "team" | "store";
@@ -52,6 +53,7 @@ export function AdminNav({ items }: { items: AdminNavKey[] }) {
         <ActiveNavs items={items} awaiting={awaiting} watchOrders={watchOrders} />
       </Suspense>
       {watchOrders && <NewOrderNotice number={newOrder} onDismiss={dismissNewOrder} />}
+      <CommandPalette pages={items.map((key) => ({ href: ITEMS[key].href, label: ITEMS[key].label, icon: ITEMS[key].icon }))} />
     </>
   );
 }

@@ -74,6 +74,10 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Escala de folgas (`/admin/folgas`): proprietário monta a semana, equipe consulta; envio da escala por e-mail (Resend)
 - [x] Aviso de pedido novo no painel (contador no menu e na aba, aviso flutuante, som opcional; consulta a cada 20 s) e ações rápidas na lista (confirmar/avançar, WhatsApp, tempo de espera)
 - [x] Visão geral como resumo do dia: fila de pedidos, pedidos de hoje × ontem (vendido e ticket médio só para `reports.financial`), quem folga hoje/amanhã, estoque baixo
+- [x] Painel no celular (barra inferior + "Mais", pedidos e estoque em cartões)
+- [x] Diálogos de confirmação no visual do site e avisos rápidos com "Desfazer" (escala, equipe, estoque)
+- [x] Escala: copiar semana anterior, aviso de dia cheio, legenda com folgas na semana/mês
+- [x] Busca geral do painel (Ctrl+K): páginas, pedidos, produtos e clientes por permissão; visual de papelaria no cabeçalho e fundo
 - [ ] Criar conta no Resend, verificar o domínio da loja e preencher `RESEND_API_KEY`/`EMAIL_FROM` (local e Vercel)
 
 ## Fase 8 — Campanhas e relatórios

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, PenLine } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/session";
 import { AdminNav, type AdminNavKey } from "./_components/admin-nav";
+import { SearchTrigger } from "./_components/command-palette";
 
 const NAV: { key: AdminNavKey; permission: Permission }[] = [
   { key: "dashboard", permission: "orders.view" },
@@ -22,13 +23,20 @@ const NAV: { key: AdminNavKey; permission: Permission }[] = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-muted/30">
+    <div className="paper-grid-soft flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-40 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
-          <Link href="/admin" className="font-heading text-xl font-semibold text-primary">
-            {siteConfig.name} <span className="text-sm font-medium text-muted-foreground">Painel</span>
+          <Link href="/admin" className="group inline-flex shrink-0 items-center gap-2 font-heading text-xl font-semibold text-primary">
+            <span className="sticker flex size-8 -rotate-6 items-center justify-center bg-primary! text-primary-foreground! transition-transform duration-300 group-hover:rotate-6">
+              <PenLine className="size-4" aria-hidden />
+            </span>
+            {siteConfig.name}
+            <span className="washi washi-sky flex h-5 -rotate-2 items-center px-2.5 font-sans text-xs font-semibold text-foreground/80">
+              Painel
+            </span>
           </Link>
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-3 text-sm sm:gap-4">
+            <SearchTrigger />
             <Suspense fallback={null}>
               <RoleLabel />
             </Suspense>

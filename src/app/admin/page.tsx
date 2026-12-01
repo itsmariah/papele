@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, CalendarDays, Package, Receipt, Store } from "lucide-react";
+import { Squiggle } from "@/components/decor/doodles";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { formatCents } from "@/lib/format";
@@ -38,7 +39,10 @@ export default async function AdminPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="font-heading text-2xl font-semibold">Visão geral</h1>
+        <h1 className="relative font-heading text-2xl font-semibold">
+          Visão geral
+          <Squiggle className="absolute -bottom-1.5 left-0 h-2 w-full text-primary/70" />
+        </h1>
         <p className="text-sm text-muted-foreground">
           <span className="capitalize">{formatWeekday(today)}</span>, {formatDayMonthDate(today)}
         </p>
