@@ -1,0 +1,159 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { siteConfig } from "@/config/site";
+import type { ActionResult } from "@/lib/actions";
+import { requirePermission } from "@/lib/auth/session";
+import { escapeHtml, isEmailConfigured, sendEmails } from "@/lib/email";
+import { addDays, formatDayMonthDate, formatFullDate, formatWeekday, isIsoDate, weekStart } from "@/lib/schedule";
+import { getCurrentStore } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { loadWeekSchedule } from "./data";
+
+const dayOffSchema = z.object({
+  userId: z.uuid(),
+  day: z.string().refine(isIsoDate, "Data inválida."),
+});
+export type DayOffInput = z.input<typeof dayOffSchema>;
+
+function dayOffError(error: { code?: string }): string {
+  switch (error.code) {
+    case "23505":
+      return "Esta pessoa já está de folga neste dia.";
+    case "23503":
+      return "Esta pessoa não faz mais parte da equipe.";
+    case "42501":
+      return "Só o proprietário pode montar a escala.";
+    default:
+      return "Não foi possível salvar agora. Tente novamente.";
+  }
+}
+
+export async function addDayOffAction(input: DayOffInput): Promise<ActionResult> {
+  await requirePermission("schedule.manage");
+  const parsed = dayOffSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Dados inválidos." };
+
+  const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
+  const { error } = await supabase
+    .from("staff_days_off")
+    .insert({ store_id: store.id, user_id: parsed.data.userId, day: parsed.data.day });
+  if (error) {
+    if (!["23505", "23503", "42501"].includes(error.code)) console.error("staff_days_off insert", error);
+    return { ok: false, error: dayOffError(error) };
+  }
+  revalidatePath("/admin/folgas");
+  return { ok: true };
+}
+
+export async function removeDayOffAction(input: DayOffInput): Promise<ActionResult> {
+  await requirePermission("schedule.manage");
+  const parsed = dayOffSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Dados inválidos." };
+
+  const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
+  const { error } = await supabase
+    .from("staff_days_off")
+    .delete()
+    .eq("store_id", store.id)
+    .eq("user_id", parsed.data.userId)
+    .eq("day", parsed.data.day);
+  if (error) {
+    console.error("staff_days_off delete", error);
+    return { ok: false, error: dayOffError(error) };
+  }
+  revalidatePath("/admin/folgas");
+  return { ok: true };
+}
+
+/** Envia a escala da semana para o e-mail de cada pessoa ativa da equipe (exceto o acesso técnico). */
+export async function sendScheduleEmailAction(start: string): Promise<ActionResult<{ sent: number }>> {
+  await requirePermission("schedule.manage");
+  if (!isIsoDate(start) || weekStart(start) !== start) return { ok: false, error: "Semana inválida." };
+  if (!isEmailConfigured()) {
+    return { ok: false, error: "O envio de e-mails ainda não foi configurado (RESEND_API_KEY e EMAIL_FROM)." };
+  }
+
+  const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
+  const [{ data: team, error: teamError }, schedule] = await Promise.all([
+    supabase.rpc("staff_team", { p_store_id: store.id }),
+    loadWeekSchedule(start),
+  ]);
+  if (teamError || schedule.error) {
+    if (teamError) console.error("staff_team", teamError);
+    return { ok: false, error: "Não foi possível carregar a escala agora. Tente novamente." };
+  }
+
+  const recipients = (team ?? []).filter((m) => m.active && m.role !== "developer" && m.email);
+  if (recipients.length === 0) return { ok: false, error: "Ninguém da equipe tem e-mail para receber a escala." };
+
+  const period = `${formatDayMonthDate(start)} a ${formatFullDate(addDays(start, 6))}`;
+  const subject = `Escala de folgas — ${period}`;
+  const rows = schedule.days.map((d) => ({
+    label: `${capitalize(formatWeekday(d.day))}, ${formatDayMonthDate(d.day)}`,
+    people: d.people,
+  }));
+
+  const ok = await sendEmails(
+    recipients.map((m) => {
+      const firstName = m.full_name.trim().split(/\s+/)[0] ?? "";
+      return {
+        to: m.email,
+        subject,
+        html: scheduleHtml({ greeting: firstName, period, rows, storeName: siteConfig.name, userId: m.user_id }),
+        text: scheduleText({ greeting: firstName, period, rows, storeName: siteConfig.name }),
+      };
+    }),
+  );
+  if (!ok) return { ok: false, error: "O serviço de e-mail recusou o envio. Tente novamente em instantes." };
+
+  return {
+    ok: true,
+    data: { sent: recipients.length },
+    message: `Escala enviada para ${recipients.length} ${recipients.length === 1 ? "pessoa" : "pessoas"}.`,
+  };
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+type EmailRows = { label: string; people: { userId: string; name: string }[] }[];
+
+function scheduleText({ greeting, period, rows, storeName }: { greeting: string; period: string; rows: EmailRows; storeName: string }) {
+  const lines = rows.map((r) => `${r.label}: ${r.people.length ? r.people.map((p) => p.name).join(", ") : "ninguém de folga"}`);
+  return [`Olá${greeting ? `, ${greeting}` : ""}!`, "", `Esta é a escala de folgas de ${period}:`, "", ...lines, "", `— ${storeName}`].join("\n");
+}
+
+function scheduleHtml({
+  greeting,
+  period,
+  rows,
+  storeName,
+  userId,
+}: {
+  greeting: string;
+  period: string;
+  rows: EmailRows;
+  storeName: string;
+  userId: string;
+}) {
+  const body = rows
+    .map((r) => {
+      const names = r.people.length
+        ? r.people
+            .map((p) => (p.userId === userId ? `<strong>${escapeHtml(p.name)} (você)</strong>` : escapeHtml(p.name)))
+            .join(", ")
+        : `<span style="color:#888">ninguém de folga</span>`;
+      return `<tr><td style="padding:8px 12px;border-bottom:1px solid #eee;white-space:nowrap">${escapeHtml(r.label)}</td><td style="padding:8px 12px;border-bottom:1px solid #eee">${names}</td></tr>`;
+    })
+    .join("");
+  return `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#222;background:#fafafa">
+<div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #eee;border-radius:12px;padding:24px">
+<p style="margin:0 0 8px">Olá${greeting ? `, ${escapeHtml(greeting)}` : ""}!</p>
+<p style="margin:0 0 16px">Esta é a escala de folgas de <strong>${escapeHtml(period)}</strong>:</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px">
+<thead><tr><th style="text-align:left;padding:8px 12px;border-bottom:2px solid #ddd">Dia</th><th style="text-align:left;padding:8px 12px;border-bottom:2px solid #ddd">De folga</th></tr></thead>
+<tbody>${body}</tbody></table>
+<p style="margin:16px 0 0;color:#888;font-size:12px">${escapeHtml(storeName)}</p>
+</div></body></html>`;
+}

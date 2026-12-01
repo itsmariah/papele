@@ -9,6 +9,7 @@ export const PERMISSIONS = {
   "orders.update_status": "operator",
   "customers.view": "operator",
   "catalog.view": "operator",
+  "schedule.view": "operator",
   "catalog.manage": "manager",
   "inventory.manage": "manager",
   "campaigns.manage": "manager",
@@ -17,6 +18,7 @@ export const PERMISSIONS = {
   "reports.financial": "owner",
   "reviews.manage": "owner",
   "team.manage": "owner",
+  "schedule.manage": "owner",
   "store.settings": "owner",
 } as const satisfies Record<string, StoreRole>;
 

@@ -15,6 +15,7 @@ const NAV: { key: AdminNavKey; permission: Permission }[] = [
   { key: "categories", permission: "catalog.view" },
   { key: "inventory", permission: "catalog.view" },
   { key: "customers", permission: "customers.view" },
+  { key: "schedule", permission: "schedule.view" },
   { key: "team", permission: "team.manage" },
   { key: "store", permission: "store.settings" },
 ];

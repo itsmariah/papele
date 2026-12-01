@@ -3,10 +3,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, FolderTree, LayoutDashboard, Package, ShieldCheck, Store, Tag, Users, type LucideIcon } from "lucide-react";
+import { Boxes, CalendarDays, FolderTree, LayoutDashboard, Package, ShieldCheck, Store, Tag, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type AdminNavKey = "dashboard" | "orders" | "products" | "categories" | "inventory" | "customers" | "team" | "store";
+export type AdminNavKey = "dashboard" | "orders" | "products" | "categories" | "inventory" | "customers" | "schedule" | "team" | "store";
 
 const ITEMS: Record<AdminNavKey, { href: string; label: string; icon: LucideIcon }> = {
   dashboard: { href: "/admin", label: "Visão geral", icon: LayoutDashboard },
@@ -15,6 +15,7 @@ const ITEMS: Record<AdminNavKey, { href: string; label: string; icon: LucideIcon
   categories: { href: "/admin/categorias", label: "Categorias", icon: FolderTree },
   inventory: { href: "/admin/estoque", label: "Estoque", icon: Boxes },
   customers: { href: "/admin/clientes", label: "Clientes", icon: Users },
+  schedule: { href: "/admin/folgas", label: "Folgas", icon: CalendarDays },
   team: { href: "/admin/equipe", label: "Equipe", icon: ShieldCheck },
   store: { href: "/admin/loja", label: "Loja", icon: Store },
 };

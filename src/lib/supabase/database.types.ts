@@ -726,6 +726,38 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_days_off: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          day: string
+          store_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          day: string
+          store_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          store_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_days_off_store_id_user_id_fkey"
+            columns: ["store_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "store_members"
+            referencedColumns: ["store_id", "user_id"]
+          },
+        ]
+      }
       store_members: {
         Row: {
           active: boolean
