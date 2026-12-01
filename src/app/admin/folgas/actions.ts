@@ -6,10 +6,11 @@ import { siteConfig } from "@/config/site";
 import type { ActionResult } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/session";
 import { escapeHtml, isEmailConfigured, sendEmails } from "@/lib/email";
-import { addDays, formatDayMonthDate, formatFullDate, formatWeekday, isIsoDate, weekStart } from "@/lib/schedule";
+import { addDays, formatDayMonthDate, formatFullDate, formatWeekday, isIsoDate, isStoreClosed, weekStart } from "@/lib/schedule";
+import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
-import { loadWeekSchedule } from "./data";
+import { loadStaffColors, loadWeekSchedule } from "./data";
 
 const dayOffSchema = z.object({
   userId: z.uuid(),
@@ -34,6 +35,7 @@ export async function addDayOffAction(input: DayOffInput): Promise<ActionResult>
   await requirePermission("schedule.manage");
   const parsed = dayOffSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Dados inválidos." };
+  if (isStoreClosed(parsed.data.day)) return { ok: false, error: "A loja fica fechada aos domingos." };
 
   const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
   const { error } = await supabase
@@ -76,9 +78,10 @@ export async function sendScheduleEmailAction(start: string): Promise<ActionResu
   }
 
   const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
-  const [{ data: team, error: teamError }, schedule] = await Promise.all([
+  const [{ data: team, error: teamError }, schedule, colors] = await Promise.all([
     supabase.rpc("staff_team", { p_store_id: store.id }),
     loadWeekSchedule(start),
+    loadStaffColors(),
   ]);
   if (teamError || schedule.error) {
     if (teamError) console.error("staff_team", teamError);
@@ -92,6 +95,7 @@ export async function sendScheduleEmailAction(start: string): Promise<ActionResu
   const subject = `Escala de folgas — ${period}`;
   const rows = schedule.days.map((d) => ({
     label: `${capitalize(formatWeekday(d.day))}, ${formatDayMonthDate(d.day)}`,
+    closed: d.closed,
     people: d.people,
   }));
 
@@ -101,7 +105,7 @@ export async function sendScheduleEmailAction(start: string): Promise<ActionResu
       return {
         to: m.email,
         subject,
-        html: scheduleHtml({ greeting: firstName, period, rows, storeName: siteConfig.name, userId: m.user_id }),
+        html: scheduleHtml({ greeting: firstName, period, rows, colors, storeName: siteConfig.name, userId: m.user_id }),
         text: scheduleText({ greeting: firstName, period, rows, storeName: siteConfig.name }),
       };
     }),
@@ -117,10 +121,12 @@ export async function sendScheduleEmailAction(start: string): Promise<ActionResu
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type EmailRows = { label: string; people: { userId: string; name: string }[] }[];
+type EmailRows = { label: string; closed: boolean; people: { userId: string; name: string }[] }[];
 
 function scheduleText({ greeting, period, rows, storeName }: { greeting: string; period: string; rows: EmailRows; storeName: string }) {
-  const lines = rows.map((r) => `${r.label}: ${r.people.length ? r.people.map((p) => p.name).join(", ") : "ninguém de folga"}`);
+  const lines = rows.map(
+    (r) => `${r.label}: ${r.closed ? "loja fechada" : r.people.length ? r.people.map((p) => p.name).join(", ") : "ninguém de folga"}`,
+  );
   return [`Olá${greeting ? `, ${greeting}` : ""}!`, "", `Esta é a escala de folgas de ${period}:`, "", ...lines, "", `— ${storeName}`].join("\n");
 }
 
@@ -128,22 +134,31 @@ function scheduleHtml({
   greeting,
   period,
   rows,
+  colors,
   storeName,
   userId,
 }: {
   greeting: string;
   period: string;
   rows: EmailRows;
+  colors: StaffColorMap;
   storeName: string;
   userId: string;
 }) {
   const body = rows
     .map((r) => {
-      const names = r.people.length
-        ? r.people
-            .map((p) => (p.userId === userId ? `<strong>${escapeHtml(p.name)} (você)</strong>` : escapeHtml(p.name)))
-            .join(", ")
-        : `<span style="color:#888">ninguém de folga</span>`;
+      const names = r.closed
+        ? `<em style="color:#888">Loja fechada</em>`
+        : r.people.length
+          ? r.people
+              .map((p) => {
+                const { bg, text } = staffColor(colors, p.userId);
+                const label = p.userId === userId ? `${escapeHtml(p.name)} (você)` : escapeHtml(p.name);
+                const outline = p.userId === userId ? ";box-shadow:0 0 0 2px #888" : "";
+                return `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:999px;background:${bg};color:${text};font-weight:bold${outline}">${label}</span>`;
+              })
+              .join(" ")
+          : `<span style="color:#888">ninguém de folga</span>`;
       return `<tr><td style="padding:8px 12px;border-bottom:1px solid #eee;white-space:nowrap">${escapeHtml(r.label)}</td><td style="padding:8px 12px;border-bottom:1px solid #eee">${names}</td></tr>`;
     })
     .join("");

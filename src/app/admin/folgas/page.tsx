@@ -9,7 +9,7 @@ import { addDays, formatDayMonthDate, formatFullDate, isIsoDate, todayInStore, w
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { loadWeekSchedule } from "./data";
+import { loadStaffColors, loadWeekSchedule } from "./data";
 import { ScheduleTable, SendScheduleButton, type ScheduleMember } from "./schedule-table";
 
 export const metadata: Metadata = { title: "Folgas" };
@@ -25,7 +25,11 @@ export default async function DaysOffPage({ searchParams }: Props) {
   const param = (await searchParams).semana;
   const start = isIsoDate(param) ? weekStart(param) : thisWeek;
 
-  const [schedule, members] = await Promise.all([loadWeekSchedule(start), canManage ? loadMembers() : []]);
+  const [schedule, members, colors] = await Promise.all([
+    loadWeekSchedule(start),
+    canManage ? loadMembers() : [],
+    loadStaffColors(),
+  ]);
 
   const weekHref = (day: string) => (day === thisWeek ? "/admin/folgas" : `/admin/folgas?semana=${day}`);
 
@@ -66,7 +70,14 @@ export default async function DaysOffPage({ searchParams }: Props) {
         </p>
       )}
 
-      <ScheduleTable days={schedule.days} today={today} members={members} canManage={canManage} myId={user.id} />
+      <ScheduleTable
+        days={schedule.days}
+        today={today}
+        members={members}
+        colors={colors}
+        canManage={canManage}
+        myId={user.id}
+      />
 
       {canManage && members.length === 0 && (
         <p className="text-sm text-muted-foreground">

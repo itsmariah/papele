@@ -25,6 +25,9 @@ export function weekStart(day: string) {
   return addDays(day, weekday === 0 ? -6 : 1 - weekday);
 }
 
+/** A loja não abre aos domingos: não há escala nesse dia. */
+export const isStoreClosed = (day: string) => toDate(day).getUTCDay() === 0;
+
 /** Os 7 dias (segunda a domingo) da semana que começa em `start`. */
 export const weekDays = (start: string) => Array.from({ length: 7 }, (_, i) => addDays(start, i));
 

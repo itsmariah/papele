@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/auth/session";
+import { staffColorMap } from "@/lib/staff-colors";
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { AddMemberForm, MemberRow } from "./team-manager";
@@ -11,6 +12,8 @@ export default async function TeamPage() {
   const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
   const { data, error } = await supabase.rpc("staff_team", { p_store_id: store.id });
   if (error) console.error("staff_team", error);
+  // Mesma cor da pessoa na escala de folgas.
+  const colors = staffColorMap((data ?? []).map((m) => ({ userId: m.user_id, createdAt: m.created_at })));
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">
@@ -43,6 +46,7 @@ export default async function TeamPage() {
                 role: m.role,
                 active: m.active,
                 isMe: m.user_id === user.id,
+                color: colors[m.user_id] ?? 0,
               }}
             />
           ))}

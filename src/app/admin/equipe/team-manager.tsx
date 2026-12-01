@@ -5,6 +5,7 @@ import { Trash2, UserPlus } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-fields";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS, STORE_ROLES, type StoreRole } from "@/lib/auth/roles";
+import { STAFF_COLORS } from "@/lib/staff-colors";
 import { cn } from "@/lib/utils";
 import { removeMemberAction, saveMemberAction } from "./actions";
 
@@ -15,6 +16,8 @@ export type TeamMember = {
   role: StoreRole;
   active: boolean;
   isMe: boolean;
+  /** Índice em STAFF_COLORS (mesma cor da escala de folgas). */
+  color: number;
 };
 
 const ROLE_HELP: Record<StoreRole, string> = {
@@ -117,7 +120,15 @@ export function MemberRow({ member }: { member: TeamMember }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-medium">
-            {member.name || "Sem nome"}
+            <span
+              className={cn(
+                "inline-block rounded-full border px-2.5 py-0.5",
+                STAFF_COLORS[member.color].className,
+                !member.active && "opacity-60",
+              )}
+            >
+              {member.name || "Sem nome"}
+            </span>
             {member.isMe && <span className="ml-2 text-xs text-muted-foreground">(você)</span>}
             {!member.active && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">inativo</span>}
           </p>

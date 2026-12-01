@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { Mail, X } from "lucide-react";
+import { Mail, Store, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDayMonthDate, formatWeekday } from "@/lib/schedule";
+import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
 import { cn } from "@/lib/utils";
 import { addDayOffAction, removeDayOffAction, sendScheduleEmailAction } from "./actions";
 import type { ScheduleDay } from "./data";
@@ -17,12 +18,14 @@ export function ScheduleTable({
   days,
   today,
   members,
+  colors,
   canManage,
   myId,
 }: {
   days: ScheduleDay[];
   today: string;
   members: ScheduleMember[];
+  colors: StaffColorMap;
   canManage: boolean;
   myId: string;
 }) {
@@ -41,7 +44,15 @@ export function ScheduleTable({
         </thead>
         <tbody className="divide-y">
           {days.map((d) => (
-            <DayRow key={d.day} day={d} isToday={d.day === today} members={members} canManage={canManage} myId={myId} />
+            <DayRow
+              key={d.day}
+              day={d}
+              isToday={d.day === today}
+              members={members}
+              colors={colors}
+              canManage={canManage}
+              myId={myId}
+            />
           ))}
         </tbody>
       </table>
@@ -53,12 +64,14 @@ function DayRow({
   day,
   isToday,
   members,
+  colors,
   canManage,
   myId,
 }: {
   day: ScheduleDay;
   isToday: boolean;
   members: ScheduleMember[];
+  colors: StaffColorMap;
   canManage: boolean;
   myId: string;
 }) {
@@ -76,7 +89,10 @@ function DayRow({
     });
 
   return (
-    <tr className={cn(isToday && "bg-primary/5")} aria-current={isToday ? "date" : undefined}>
+    <tr
+      className={cn(isToday && "bg-primary/5", day.closed && "bg-muted/40 text-muted-foreground")}
+      aria-current={isToday ? "date" : undefined}
+    >
       <th scope="row" className="px-4 py-3 text-left align-top font-medium">
         <span className="capitalize">{formatWeekday(day.day)}</span>
         <span className="block text-xs font-normal text-muted-foreground">
@@ -85,59 +101,66 @@ function DayRow({
         </span>
       </th>
       <td className="px-4 py-3 align-top">
-        <div className="flex flex-wrap items-center gap-2">
-          {day.people.length === 0 && !canManage && <span className="text-muted-foreground">Ninguém de folga</span>}
-          {day.people.map((p) => (
-            <span
-              key={p.userId}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border bg-muted/50 py-0.5 pl-3 text-sm",
-                canManage ? "pr-1" : "pr-3",
-                p.userId === myId && "border-primary/40 bg-primary/10 font-medium",
-              )}
-            >
-              {p.name}
-              {p.userId === myId && <span className="text-xs text-muted-foreground">(você)</span>}
-              {canManage && (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="rounded-full"
-                  disabled={pending}
-                  aria-label={`Tirar a folga de ${p.name} em ${label}`}
-                  onClick={() => run(() => removeDayOffAction({ userId: p.userId, day: day.day }))}
-                >
-                  <X />
-                </Button>
-              )}
-            </span>
-          ))}
-
-          {canManage && available.length > 0 && (
-            <>
-              <label htmlFor={selectId} className="sr-only">
-                Adicionar folga em {label}
-              </label>
-              <select
-                id={selectId}
-                value=""
-                disabled={pending}
-                className={cn(selectClass, "text-muted-foreground")}
-                onChange={(e) => {
-                  const userId = e.target.value;
-                  if (userId) run(() => addDayOffAction({ userId, day: day.day }));
-                }}
+        {day.closed ? (
+          <span className="inline-flex items-center gap-1.5 text-sm italic">
+            <Store className="size-4" aria-hidden /> Loja fechada
+          </span>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {day.people.length === 0 && !canManage && <span className="text-muted-foreground">Ninguém de folga</span>}
+            {day.people.map((p) => (
+              <span
+                key={p.userId}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border py-0.5 pl-3 text-sm font-medium",
+                  staffColor(colors, p.userId).className,
+                  canManage ? "pr-1" : "pr-3",
+                  p.userId === myId && "ring-2 ring-primary/40",
+                )}
               >
-                <option value="">+ Adicionar folga</option>
-                {available.map((m) => (
-                  <option key={m.userId} value={m.userId}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-        </div>
+                {p.name}
+                {p.userId === myId && <span className="text-xs font-normal opacity-75">(você)</span>}
+                {canManage && (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="rounded-full text-current hover:bg-black/10 dark:hover:bg-white/10"
+                    disabled={pending}
+                    aria-label={`Tirar a folga de ${p.name} em ${label}`}
+                    onClick={() => run(() => removeDayOffAction({ userId: p.userId, day: day.day }))}
+                  >
+                    <X />
+                  </Button>
+                )}
+              </span>
+            ))}
+
+            {canManage && available.length > 0 && (
+              <>
+                <label htmlFor={selectId} className="sr-only">
+                  Adicionar folga em {label}
+                </label>
+                <select
+                  id={selectId}
+                  value=""
+                  disabled={pending}
+                  className={cn(selectClass, "text-muted-foreground")}
+                  onChange={(e) => {
+                    const userId = e.target.value;
+                    if (userId) run(() => addDayOffAction({ userId, day: day.day }));
+                  }}
+                >
+                  <option value="">+ Adicionar folga</option>
+                  {available.map((m) => (
+                    <option key={m.userId} value={m.userId}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
+        )}
         {error && (
           <p role="alert" className="mt-1 text-sm text-destructive">
             {error}
