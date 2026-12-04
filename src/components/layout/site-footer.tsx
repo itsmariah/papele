@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Clock, MapPin, PenLine } from "lucide-react";
+import { Clock, MapPin, PenLine, Phone } from "lucide-react";
 import { DoodleHeart, Sparkle, TornEdge } from "@/components/decor/doodles";
 import { siteConfig } from "@/config/site";
-import { getStoreAddress } from "@/lib/store-settings";
+import { getStoreInfo } from "@/lib/store-settings";
+import { displayPhone } from "@/lib/validation/store";
 import { SocialLinks } from "./social-links";
 
 export function SiteFooter() {
@@ -22,7 +23,9 @@ export function SiteFooter() {
               {siteConfig.name}
             </p>
             <p className="mt-3 max-w-sm text-muted-foreground">{siteConfig.description}</p>
-            <SocialLinks className="mt-5" withLabels />
+            <Suspense fallback={null}>
+              <FooterSocialLinks />
+            </Suspense>
           </div>
 
           <nav aria-label="Rodapé">
@@ -36,21 +39,11 @@ export function SiteFooter() {
             </ul>
           </nav>
 
-          {/* Post-it com horário e endereço. */}
+          {/* Post-it com horário, endereço e telefones (Painel → Loja). */}
           <div className="sticky-note relative max-w-xs rotate-1 rounded-sm p-5 pt-6 sm:col-span-2 lg:col-span-1">
             <span className="washi washi-sky absolute -top-2.5 left-1/2 h-5 w-20 -translate-x-1/2 -rotate-2" aria-hidden />
-            <p className="flex items-center gap-1.5 font-heading text-base font-semibold">
-              <Clock className="size-4" aria-hidden /> Horário de atendimento
-            </p>
-            <ul className="mt-2 space-y-0.5 opacity-90">
-              {siteConfig.businessHours.map((d) => (
-                <li key={d.label}>
-                  {d.label}: {d.hours}
-                </li>
-              ))}
-            </ul>
             <Suspense fallback={null}>
-              <StoreAddress />
+              <StoreNote />
             </Suspense>
           </div>
         </div>
@@ -64,16 +57,54 @@ export function SiteFooter() {
   );
 }
 
-async function StoreAddress() {
-  const address = await getStoreAddress();
-  if (!address) return null;
+async function FooterSocialLinks() {
+  const info = await getStoreInfo();
+  return <SocialLinks info={info} className="mt-5" withLabels />;
+}
+
+async function StoreNote() {
+  const { businessHours, address, whatsappNumber, phoneNumber } = await getStoreInfo();
+  const phones = [
+    phoneNumber && { label: "Telefone", digits: phoneNumber },
+    whatsappNumber && { label: "WhatsApp", digits: whatsappNumber },
+  ].filter((p): p is { label: string; digits: string } => Boolean(p));
+
   return (
-    <>
-      <p className="mt-4 flex items-center gap-1.5 font-heading text-base font-semibold">
-        <MapPin className="size-4" aria-hidden /> Endereço
-      </p>
-      <address className="mt-1 whitespace-pre-line not-italic opacity-90">{address}</address>
-    </>
+    <div className="space-y-4">
+      {businessHours && (
+        <div>
+          <p className="flex items-center gap-1.5 font-heading text-base font-semibold">
+            <Clock className="size-4" aria-hidden /> Horário de atendimento
+          </p>
+          <p className="mt-1 whitespace-pre-line opacity-90">{businessHours}</p>
+        </div>
+      )}
+      {address && (
+        <div>
+          <p className="flex items-center gap-1.5 font-heading text-base font-semibold">
+            <MapPin className="size-4" aria-hidden /> Endereço
+          </p>
+          <address className="mt-1 whitespace-pre-line not-italic opacity-90">{address}</address>
+        </div>
+      )}
+      {phones.length > 0 && (
+        <div>
+          <p className="flex items-center gap-1.5 font-heading text-base font-semibold">
+            <Phone className="size-4" aria-hidden /> Telefones
+          </p>
+          <ul className="mt-1 space-y-0.5 opacity-90">
+            {phones.map((p) => (
+              <li key={p.label}>
+                {p.label}:{" "}
+                <a href={`tel:+${p.digits.length > 11 ? p.digits : `55${p.digits}`}`} className="underline-offset-2 hover:underline">
+                  {displayPhone(p.digits)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

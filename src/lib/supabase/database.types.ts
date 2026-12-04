@@ -796,8 +796,10 @@ export type Database = {
       store_settings: {
         Row: {
           address: string
-          business_hours: Json
+          business_hours: string
           contact_email: string | null
+          instagram_url: string | null
+          phone_number: string | null
           reservation_minutes: number
           store_id: string
           updated_at: string
@@ -805,8 +807,10 @@ export type Database = {
         }
         Insert: {
           address?: string
-          business_hours?: Json
+          business_hours?: string
           contact_email?: string | null
+          instagram_url?: string | null
+          phone_number?: string | null
           reservation_minutes?: number
           store_id: string
           updated_at?: string
@@ -814,8 +818,10 @@ export type Database = {
         }
         Update: {
           address?: string
-          business_hours?: Json
+          business_hours?: string
           contact_email?: string | null
+          instagram_url?: string | null
+          phone_number?: string | null
           reservation_minutes?: number
           store_id?: string
           updated_at?: string

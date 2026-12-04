@@ -253,5 +253,25 @@ select is((select stock_quantity from public.products where id = 'd0000000-0000-
 select is((select address from public.store_settings where store_id = 'a0000000-0000-4000-8000-00000000000a'), 'Rua Nova, 2',
   'Endereço só mudou pelo proprietário/developer');
 
+-- Contato da loja: o banco recusa formatos que quebrariam os links da vitrine.
+select lives_ok(
+  $$ update public.store_settings
+     set whatsapp_number = '5583999998888', phone_number = '8332221234', contact_email = 'contato@papele.com.br',
+         instagram_url = 'https://www.instagram.com/papele', business_hours = 'Segunda a sexta: 08:00–18:00'
+     where store_id = 'a0000000-0000-4000-8000-00000000000a' $$,
+  'Contato da loja: aceita valores válidos');
+select throws_ok(
+  $$ update public.store_settings set phone_number = '(83) 3222-1234' where store_id = 'a0000000-0000-4000-8000-00000000000a' $$,
+  '23514', null, 'Telefone fixo: só dígitos (DDD + número)');
+select throws_ok(
+  $$ update public.store_settings set contact_email = 'sem-arroba' where store_id = 'a0000000-0000-4000-8000-00000000000a' $$,
+  '23514', null, 'E-mail da loja: formato inválido é recusado');
+select throws_ok(
+  $$ update public.store_settings set instagram_url = 'https://exemplo.com/papele' where store_id = 'a0000000-0000-4000-8000-00000000000a' $$,
+  '23514', null, 'Instagram: só link de perfil do instagram.com');
+select throws_ok(
+  $$ update public.store_settings set business_hours = repeat('x', 301) where store_id = 'a0000000-0000-4000-8000-00000000000a' $$,
+  '23514', null, 'Horário: no máximo 300 caracteres');
+
 select * from finish();
 rollback;

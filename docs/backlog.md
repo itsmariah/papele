@@ -32,7 +32,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Mostrar/ocultar senha em todos os campos de senha (`TextField` com `type="password"`)
 - [x] Botão "voltar ao topo" flutuante e arrastável (gruda na lateral mais próxima; posição salva no aparelho)
 - [ ] Versão em inglês (textos da interface + conteúdo editável) — abordagem em discussão
-- [ ] Preencher links reais de Instagram/WhatsApp/e-mail em `src/config/site.ts`
+- [ ] Preencher WhatsApp, telefone, e-mail, Instagram e horário reais em Painel → Loja (editáveis desde a migration `20261204000001_store_contact`)
 - [x] Visual scrapbook: cards com etiqueta de preço/adesivo/carimbo, categorias em divisórias, faixa washi, títulos com rabisco, polaroid na página do produto, rodapé de papel rasgado
 - [x] Catálogo fictício com ilustrações (`scripts/sample-catalog.mjs`, sku `EX-*`; `--remove` apaga)
 - [ ] Trocar o catálogo fictício pelos produtos reais (cadastro em volume: importação de planilha/XML de NF-e + leitor de código de barras — aguardando saber o sistema da loja)

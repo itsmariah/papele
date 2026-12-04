@@ -7,8 +7,9 @@ insert into public.store_settings (store_id, address, business_hours)
 values (
   '00000000-0000-4000-8000-000000000001',
   'Rua das Papoulas, 123 — Centro, João Pessoa/PB', -- FICTÍCIO: trocar pelo painel (Painel → Loja)
-  '{"mon":[["08:00","18:00"]],"tue":[["08:00","18:00"]],"wed":[["08:00","18:00"]],
-    "thu":[["08:00","18:00"]],"fri":[["08:00","18:00"]],"sat":[["08:00","13:00"]],"sun":[]}'
+  E'Segunda a sexta: 08:00–18:00
+Sábado: 08:00–13:00
+Domingo: Fechado'
 );
 
 insert into public.categories (store_id, name, slug, position) values

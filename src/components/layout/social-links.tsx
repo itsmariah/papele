@@ -1,5 +1,5 @@
 import { Mail } from "lucide-react";
-import { siteConfig, type SocialNetwork } from "@/config/site";
+import type { StoreInfo } from "@/lib/store-settings";
 import { cn } from "@/lib/utils";
 
 /** Lucide 1.x não traz ícones de marca: estes seguem o mesmo traço (24px, stroke 2). */
@@ -22,37 +22,49 @@ function WhatsAppIcon({ className }: { className?: string }) {
   );
 }
 
+export type SocialNetwork = "instagram" | "whatsapp" | "email";
+
 const NETWORKS: Record<SocialNetwork, { label: string; Icon: React.ComponentType<{ className?: string }> }> = {
   instagram: { label: "Instagram", Icon: InstagramIcon },
   whatsapp: { label: "WhatsApp", Icon: WhatsAppIcon },
   email: { label: "E-mail", Icon: Mail },
 };
 
-export function socialHref(network: SocialNetwork): string | null {
-  const value = siteConfig.social[network] as string;
-  if (!value) return null;
-  return network === "email" && !value.startsWith("mailto:") ? `mailto:${value}` : value;
+/** Link de cada rede a partir do que a loja cadastrou em Painel → Loja. `null` se não configurado. */
+export function socialHref(info: StoreInfo, network: SocialNetwork, whatsAppText?: string): string | null {
+  switch (network) {
+    case "whatsapp":
+      if (!info.whatsappNumber) return null;
+      return `https://wa.me/${info.whatsappNumber}${whatsAppText ? `?text=${encodeURIComponent(whatsAppText)}` : ""}`;
+    case "instagram":
+      return info.instagramUrl;
+    case "email":
+      return info.email ? `mailto:${info.email}` : null;
+  }
 }
 
-export function SocialLinks({ className, withLabels }: { className?: string; withLabels?: boolean }) {
+/** Ícones das redes da loja; as que não foram cadastradas não aparecem. */
+export function SocialLinks({ info, className, withLabels }: { info: StoreInfo; className?: string; withLabels?: boolean }) {
+  const links = (Object.keys(NETWORKS) as SocialNetwork[])
+    .map((network) => ({ network, href: socialHref(info, network) }))
+    .filter((l): l is { network: SocialNetwork; href: string } => l.href !== null);
+  if (!links.length) return null;
+
   return (
     <ul className={cn("flex flex-wrap gap-2", className)}>
-      {(Object.keys(NETWORKS) as SocialNetwork[]).map((network) => {
+      {links.map(({ network, href }) => {
         const { label, Icon } = NETWORKS[network];
-        const href = socialHref(network);
-        const external = href?.startsWith("http");
+        const external = href.startsWith("http");
         return (
           <li key={network}>
             <a
-              href={href ?? "#"}
-              aria-disabled={href ? undefined : true}
+              href={href}
               target={external ? "_blank" : undefined}
               rel={external ? "noopener noreferrer" : undefined}
-              aria-label={withLabels ? undefined : `${label}${href ? "" : " (em breve)"}`}
+              aria-label={withLabels ? undefined : label}
               className={cn(
                 "inline-flex min-h-10 items-center gap-2 rounded-full border bg-background px-3 text-sm font-medium transition-colors hover:border-primary hover:text-primary",
                 !withLabels && "size-10 justify-center px-0",
-                !href && "opacity-70",
               )}
             >
               <Icon className="size-[18px]" />

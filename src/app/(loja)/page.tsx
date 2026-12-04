@@ -9,6 +9,7 @@ import { HeroArt } from "@/components/home/hero-art";
 import { socialHref } from "@/components/layout/social-links";
 import { Button } from "@/components/ui/button";
 import { catalogHref } from "@/lib/catalog/params";
+import { getStoreInfo } from "@/lib/store-settings";
 import { getCategories, getFeaturedProducts, getNewestProducts } from "@/lib/catalog/queries";
 import { cn } from "@/lib/utils";
 
@@ -267,8 +268,8 @@ function HowItWorks() {
 
 const LIST_NOTE = ["Caderno 10 matérias", "Lápis e borracha", "Cola e tesoura", "Estojo"];
 
-function SchoolListCta() {
-  const whatsapp = socialHref("whatsapp");
+async function SchoolListCta() {
+  const whatsapp = socialHref(await getStoreInfo(), "whatsapp", "Olá! Quero enviar a minha lista de material escolar.");
   return (
     <section className="paper-lines relative overflow-hidden rounded-3xl border px-6 py-12 pl-16 sm:px-12 sm:pl-20">
       <span className="washi washi-pink absolute -top-1 right-10 h-6 w-28 rotate-3" aria-hidden />
