@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Copy, Eraser, Mail, Store, X } from "lucide-react";
+import { AlertTriangle, ArrowDownAZ, Check, ChevronsRight, Copy, Eraser, Mail, Store, X } from "lucide-react";
 import { useConfirm } from "@/components/feedback/confirm-dialog";
 import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
@@ -121,6 +121,48 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
     notify("Semana anterior copiada.", { description: "Ajuste o que precisar e confirme.", undo: () => setDraft(before) });
   };
 
+  const openDays = days.filter((d) => !d.closed).map((d) => d.day);
+
+  // Equipe em ordem alfabética, dividida por igual entre os dias abertos (os primeiros dias ficam com a sobra).
+  const fillAlphabetical = () => {
+    setError(null);
+    const before = draft;
+    const next: Draft = Object.fromEntries(days.map((d) => [d.day, []]));
+    const base = Math.floor(members.length / openDays.length);
+    const extra = members.length % openDays.length;
+    let i = 0;
+    openDays.forEach((day, index) => {
+      const size = base + (index < extra ? 1 : 0);
+      next[day] = members.slice(i, i + size).map((m) => m.userId);
+      i += size;
+    });
+    setDraft(next);
+    notify("Folgas em ordem alfabética.", { description: "Ajuste o que precisar e confirme.", undo: () => setDraft(before) });
+  };
+
+  // Rodízio: quem folgou num dia da semana anterior folga no próximo dia aberto; o último volta para o primeiro.
+  const shiftPrevious = () => {
+    setError(null);
+    const before = draft;
+    const active = new Set(members.map((m) => m.userId));
+    const weekDays = days.map((d) => d.day);
+    const next: Draft = Object.fromEntries(weekDays.map((day) => [day, []]));
+    for (const r of previousWeek) {
+      if (!active.has(r.userId)) continue;
+      const index = weekDays.indexOf(addDays(r.day, 7));
+      if (index < 0) continue;
+      for (let step = 1; step <= weekDays.length; step++) {
+        const day = weekDays[(index + step) % weekDays.length];
+        if (openDays.includes(day)) {
+          if (!next[day].includes(r.userId)) next[day].push(r.userId);
+          break;
+        }
+      }
+    }
+    setDraft(next);
+    notify("Folgas avançadas um dia.", { description: "Ajuste o que precisar e confirme.", undo: () => setDraft(before) });
+  };
+
   /**
    * Solta alguém: da legenda num dia = adiciona; de um dia em outro = move;
    * de um dia na legenda = remove. Tudo no rascunho.
@@ -202,6 +244,26 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
             title={previousWeek.length === 0 ? "A semana anterior não tem folgas." : undefined}
           >
             <Copy /> Copiar semana anterior
+          </Button>
+          <Button
+            variant="outline"
+            onClick={shiftPrevious}
+            disabled={pending || previousWeek.length === 0}
+            title={
+              previousWeek.length === 0
+                ? "A semana anterior não tem folgas."
+                : "Quem folgou segunda na semana anterior folga terça, e assim por diante; quem folgou sábado folga segunda."
+            }
+          >
+            <ChevronsRight /> Pular um dia
+          </Button>
+          <Button
+            variant="outline"
+            onClick={fillAlphabetical}
+            disabled={pending || members.length === 0 || openDays.length === 0}
+            title="Divide a equipe, em ordem alfabética, entre segunda e sábado."
+          >
+            <ArrowDownAZ /> Ordem alfabética
           </Button>
           <Button variant="outline" onClick={clear} disabled={pending || isEmpty}>
             <Eraser /> Limpar
