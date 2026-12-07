@@ -78,7 +78,12 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [x] Diálogos de confirmação no visual do site e avisos rápidos com "Desfazer" (escala, equipe, estoque)
 - [x] Escala: copiar semana anterior, aviso de dia cheio, legenda com folgas na semana/mês
 - [x] Busca geral do painel (Ctrl+K): páginas, pedidos, produtos e clientes por permissão; visual de papelaria no cabeçalho e fundo
-- [ ] Criar conta no Resend, verificar o domínio da loja e preencher `RESEND_API_KEY`/`EMAIL_FROM` (local e Vercel)
+- [x] Escala: preencher em ordem alfabética ou "pular um dia" (rodízio a partir da semana anterior); e-mail só da semana ou também das próximas já montadas
+- [ ] **Ligar o envio da escala por e-mail — adiado: a loja ainda não tem domínio** (o código está pronto; hoje o botão aparece desativado)
+  1. Comprar o domínio da loja (ex.: `.com.br` no Registro.br) — ver "Decisões pendentes"
+  2. Criar conta no Resend (plano grátis: 3.000/mês, 100/dia) e verificar o domínio (registros DNS SPF/DKIM/MX que o Resend mostra)
+  3. Criar a chave de API (Sending access) e preencher `RESEND_API_KEY` e `EMAIL_FROM="Papelê <escala@dominio>"` no `.env.local` e na Vercel
+  4. Reiniciar o `npm run dev` / fazer redeploy na Vercel; conferir se a equipe tem e-mail cadastrado
 
 ## Fase 8 — Campanhas e relatórios
 - [x] Promoções por produto: preço promocional com período opcional (dias inteiros, fuso da loja); cobrado via `current_price_cents()` no `create_order`; vitrine mostra "de/por" e % de desconto
@@ -96,7 +101,7 @@ Derivado da *Especificação funcional e técnica v1.0* (09/11/2026). Marque `[x
 - [ ] Conteúdo real e publicação
 
 ## Decisões pendentes (spec §15) — confirmar com a loja
-- [ ] Fonte, paleta completa, domínio, INPI
+- [ ] Fonte, paleta completa, domínio, INPI — o domínio também destrava o envio de e-mails (Fase 7)
 - [ ] Endereço e WhatsApp comercial — endereço hoje é FICTÍCIO ("Rua das Papoulas, 123…"); o real é editado em Painel → Loja
 - [ ] Tarifas reais por bairro (modelo decidido: tabela por bairro) e prioridade entre regras de frete
 - [ ] Acumulação de cupom × promoção × desconto geral
