@@ -9,7 +9,7 @@ import { addDays, formatDayMonthDate, formatFullDate, formatMonth, isIsoDate, mo
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { loadDaysOffBetween, loadStaffColors, loadWeekSchedule } from "./data";
+import { loadDaysOffBetween, loadStaffColors, loadUpcomingWeeks, loadWeekSchedule } from "./data";
 import { ScheduleTable, type ScheduleMember } from "./schedule-table";
 
 export const metadata: Metadata = { title: "Folgas" };
@@ -27,12 +27,13 @@ export default async function DaysOffPage({ searchParams }: Props) {
 
   // Mês da semana = mês da quinta-feira (onde cai a maior parte dos dias).
   const [monthFirst, monthLast] = monthBounds(addDays(start, 3));
-  const [schedule, members, colors, previousWeek, monthDaysOff] = await Promise.all([
+  const [schedule, members, colors, previousWeek, monthDaysOff, upcomingWeeks] = await Promise.all([
     loadWeekSchedule(start),
     canManage ? loadMembers() : [],
     loadStaffColors(),
     canManage ? loadDaysOffBetween(addDays(start, -7), addDays(start, -1)) : [],
     canManage ? loadDaysOffBetween(monthFirst, monthLast) : [],
+    canManage ? loadUpcomingWeeks(start) : [],
   ]);
 
   const weekHref = (day: string) => (day === thisWeek ? "/admin/folgas" : `/admin/folgas?semana=${day}`);
@@ -77,6 +78,7 @@ export default async function DaysOffPage({ searchParams }: Props) {
         key={start}
         weekStart={start}
         previousWeek={previousWeek}
+        upcomingWeeks={upcomingWeeks}
         month={{ label: formatMonth(monthFirst), first: monthFirst, last: monthLast, daysOff: monthDaysOff }}
         emailConfigured={isEmailConfigured()}
         days={schedule.days}

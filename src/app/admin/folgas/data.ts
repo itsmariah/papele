@@ -1,6 +1,6 @@
 import "server-only";
 import { getCurrentStore } from "@/lib/store";
-import { addDays, isStoreClosed, weekDays } from "@/lib/schedule";
+import { addDays, isStoreClosed, weekDays, weekStart } from "@/lib/schedule";
 import { staffColorMap, type StaffColorMap } from "@/lib/staff-colors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -69,4 +69,20 @@ export async function loadDaysOffBetween(from: string, to: string): Promise<{ us
     .lte("day", to);
   if (error) console.error("staff_days_off range", error);
   return (data ?? []).filter((r) => !isStoreClosed(r.day)).map((r) => ({ userId: r.user_id, day: r.day }));
+}
+
+/** Quantas semanas à frente "as próximas já montadas" podem alcançar. */
+const UPCOMING_WEEKS_LIMIT = 8;
+
+/**
+ * Semanas seguintes a `start` que já têm folgas salvas, em sequência: para na
+ * primeira semana vazia (ainda não montada). Devolve o início (segunda) de cada uma.
+ */
+export async function loadUpcomingWeeks(start: string): Promise<string[]> {
+  const first = addDays(start, 7);
+  const rows = await loadDaysOffBetween(first, addDays(first, 7 * UPCOMING_WEEKS_LIMIT - 1));
+  const filled = new Set(rows.map((r) => weekStart(r.day)));
+  const weeks: string[] = [];
+  for (let week = first; filled.has(week) && weeks.length < UPCOMING_WEEKS_LIMIT; week = addDays(week, 7)) weeks.push(week);
+  return weeks;
 }

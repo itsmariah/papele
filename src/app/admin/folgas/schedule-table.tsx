@@ -3,13 +3,14 @@
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowDownAZ, Check, ChevronsRight, Copy, Eraser, Mail, Store, X } from "lucide-react";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useConfirm } from "@/components/feedback/confirm-dialog";
 import { notify } from "@/components/feedback/toaster";
-import { Button } from "@/components/ui/button";
-import { addDays, formatDayMonthDate, formatWeekday, isStoreClosed } from "@/lib/schedule";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { addDays, formatDayMonthDate, formatFullDate, formatWeekday, isStoreClosed } from "@/lib/schedule";
 import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
 import { cn } from "@/lib/utils";
-import { saveWeekScheduleAction, sendScheduleEmailAction } from "./actions";
+import { saveWeekScheduleAction, sendScheduleEmailAction, type SendScope } from "./actions";
 import type { ScheduleDay } from "./data";
 
 export type ScheduleMember = { userId: string; name: string };
@@ -33,6 +34,8 @@ type Props = {
   emailConfigured: boolean;
   /** Folgas salvas da semana anterior (para "Copiar semana anterior"). */
   previousWeek: { userId: string; day: string }[];
+  /** Semanas seguintes já montadas (início de cada uma), para enviar junto por e-mail. */
+  upcomingWeeks: string[];
   /** Folgas salvas no mês da semana (para a contagem por pessoa). */
   month: { label: string; first: string; last: string; daysOff: { userId: string; day: string }[] };
 };
@@ -77,7 +80,18 @@ function ScheduleView({ days, today, colors, myId }: Props) {
  * Proprietário: monta a semana em rascunho (só na tela). "Confirmar" grava tudo
  * de uma vez; "Limpar" esvazia a semana no rascunho.
  */
-function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailConfigured, previousWeek, month }: Props) {
+function ScheduleEditor({
+  weekStart,
+  days,
+  today,
+  members,
+  colors,
+  myId,
+  emailConfigured,
+  previousWeek,
+  upcomingWeeks,
+  month,
+}: Props) {
   const saved = useMemo<Draft>(() => Object.fromEntries(days.map((d) => [d.day, d.people.map((p) => p.userId)])), [days]);
   const [draft, setDraft] = useState<Draft>(saved);
   const [error, setError] = useState<string | null>(null);
@@ -271,7 +285,12 @@ function ScheduleEditor({ weekStart, days, today, members, colors, myId, emailCo
           <Button onClick={save} disabled={pending || !dirty}>
             <Check /> {pending ? "Confirmando…" : "Confirmar"}
           </Button>
-          <SendScheduleButton weekStart={weekStart} emailConfigured={emailConfigured} blocked={dirty || pending} />
+          <SendScheduleButton
+            weekStart={weekStart}
+            upcomingWeeks={upcomingWeeks}
+            emailConfigured={emailConfigured}
+            blocked={dirty || pending}
+          />
         </div>
       </div>
       {error && (
@@ -665,27 +684,26 @@ function useUnsavedChangesGuard(dirty: boolean) {
 
 function SendScheduleButton({
   weekStart,
+  upcomingWeeks,
   emailConfigured,
   blocked,
 }: {
   weekStart: string;
+  upcomingWeeks: string[];
   emailConfigured: boolean;
   blocked: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [scope, setScope] = useState<SendScope>("week");
+  const scopeName = useId();
 
-  const send = async () => {
-    const ok = await confirm({
-      title: "Enviar a escala por e-mail?",
-      description: "Toda a equipe ativa recebe a escala desta semana.",
-      confirmLabel: "Enviar",
-    });
-    if (!ok) return;
+  const send = () => {
+    setOpen(false);
     startTransition(async () => {
       setError(null);
-      const result = await sendScheduleEmailAction(weekStart);
+      const result = await sendScheduleEmailAction(weekStart, upcomingWeeks.length ? scope : "week");
       if (result.ok) notify(result.message ?? "Escala enviada.");
       else setError(result.error);
     });
@@ -697,9 +715,31 @@ function SendScheduleButton({
       ? "Confirme a escala antes de enviar."
       : null;
 
+  const lastWeek = upcomingWeeks[upcomingWeeks.length - 1];
+  const options: { value: SendScope; label: string; detail: string }[] = [
+    {
+      value: "week",
+      label: "Só esta semana",
+      detail: `${formatDayMonthDate(weekStart)} a ${formatFullDate(addDays(weekStart, 6))}`,
+    },
+    {
+      value: "upcoming",
+      label: `Esta e as próximas ${upcomingWeeks.length === 1 ? "semana montada" : `${upcomingWeeks.length} semanas montadas`}`,
+      detail: lastWeek ? `${formatDayMonthDate(weekStart)} a ${formatFullDate(addDays(lastWeek, 6))}, num e-mail só` : "",
+    },
+  ];
+
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button variant="outline" onClick={send} disabled={pending || blocked || !emailConfigured} title={hint ?? undefined}>
+      <Button
+        variant="outline"
+        onClick={() => {
+          setScope("week");
+          setOpen(true);
+        }}
+        disabled={pending || blocked || !emailConfigured}
+        title={hint ?? undefined}
+      >
         <Mail /> {pending ? "Enviando…" : "Enviar por e-mail"}
       </Button>
       {(hint || error) && (
@@ -710,6 +750,53 @@ function SendScheduleButton({
           {error ?? hint}
         </p>
       )}
+
+      <AlertDialog.Root open={open} onOpenChange={setOpen}>
+        <AlertDialog.Portal>
+          <AlertDialog.Backdrop className="fixed inset-0 z-50 min-h-dvh bg-black/40 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+          <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-[26rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-2xl border bg-background p-5 shadow-xl transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0">
+            <div className="flex flex-col gap-1.5">
+              <AlertDialog.Title className="font-heading text-lg font-semibold">Enviar a escala por e-mail?</AlertDialog.Title>
+              <AlertDialog.Description className="text-sm text-muted-foreground">
+                Toda a equipe ativa recebe a escala.
+              </AlertDialog.Description>
+            </div>
+            {upcomingWeeks.length > 0 && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="sr-only">O que enviar</legend>
+                {options.map((o) => (
+                  <label
+                    key={o.value}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors",
+                      scope === o.value ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={scopeName}
+                      value={o.value}
+                      checked={scope === o.value}
+                      onChange={() => setScope(o.value)}
+                      className="mt-0.5 accent-primary"
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-medium">{o.label}</span>
+                      <span className="text-xs text-muted-foreground">{o.detail}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <AlertDialog.Close className={buttonVariants({ variant: "outline" })}>Cancelar</AlertDialog.Close>
+              <Button onClick={send}>
+                <Mail /> Enviar
+              </Button>
+            </div>
+          </AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </div>
   );
 }

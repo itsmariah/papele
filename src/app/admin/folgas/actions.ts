@@ -10,7 +10,7 @@ import { addDays, formatDayMonthDate, formatFullDate, formatWeekday, isIsoDate, 
 import { staffColor, type StaffColorMap } from "@/lib/staff-colors";
 import { getCurrentStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
-import { loadStaffColors, loadWeekSchedule } from "./data";
+import { loadStaffColors, loadUpcomingWeeks, loadWeekSchedule } from "./data";
 
 const weekSchema = z.object({
   start: z.string().refine((v) => isIsoDate(v) && weekStart(v) === v, "Semana inválida."),
@@ -102,21 +102,26 @@ export async function saveWeekScheduleAction(input: SaveWeekInput): Promise<Acti
   return { ok: true, message: changes ? "Escala confirmada." : "Nada mudou na escala." };
 }
 
-/** Envia a escala da semana para o e-mail de cada pessoa ativa da equipe (exceto o acesso técnico). */
-export async function sendScheduleEmailAction(start: string): Promise<ActionResult<{ sent: number }>> {
+/** O que enviar: só a semana aberta ou ela e as próximas que já estão montadas. */
+export type SendScope = "week" | "upcoming";
+
+/** Envia a escala para o e-mail de cada pessoa ativa da equipe (exceto o acesso técnico). */
+export async function sendScheduleEmailAction(start: string, scope: SendScope = "week"): Promise<ActionResult<{ sent: number }>> {
   await requirePermission("schedule.manage");
   if (!isIsoDate(start) || weekStart(start) !== start) return { ok: false, error: "Semana inválida." };
+  if (scope !== "week" && scope !== "upcoming") return { ok: false, error: "Dados inválidos." };
   if (!isEmailConfigured()) {
     return { ok: false, error: "O envio de e-mails ainda não foi configurado (RESEND_API_KEY e EMAIL_FROM)." };
   }
 
+  const weeks = [start, ...(scope === "upcoming" ? await loadUpcomingWeeks(start) : [])];
   const [store, supabase] = await Promise.all([getCurrentStore(), createClient()]);
-  const [{ data: team, error: teamError }, schedule, colors] = await Promise.all([
+  const [{ data: team, error: teamError }, schedules, colors] = await Promise.all([
     supabase.rpc("staff_team", { p_store_id: store.id }),
-    loadWeekSchedule(start),
+    Promise.all(weeks.map((week) => loadWeekSchedule(week))),
     loadStaffColors(),
   ]);
-  if (teamError || schedule.error) {
+  if (teamError || schedules.some((s) => s.error)) {
     if (teamError) console.error("staff_team", teamError);
     return { ok: false, error: "Não foi possível carregar a escala agora. Tente novamente." };
   }
@@ -124,12 +129,15 @@ export async function sendScheduleEmailAction(start: string): Promise<ActionResu
   const recipients = (team ?? []).filter((m) => m.active && m.role !== "developer" && m.email);
   if (recipients.length === 0) return { ok: false, error: "Ninguém da equipe tem e-mail para receber a escala." };
 
-  const period = `${formatDayMonthDate(start)} a ${formatFullDate(addDays(start, 6))}`;
-  const subject = `Escala de folgas — ${period}`;
-  const rows = schedule.days.map((d) => ({
-    label: `${capitalize(formatWeekday(d.day))}, ${formatDayMonthDate(d.day)}`,
-    closed: d.closed,
-    people: d.people,
+  const lastDay = addDays(weeks[weeks.length - 1], 6);
+  const subject = `Escala de folgas — ${formatDayMonthDate(start)} a ${formatFullDate(lastDay)}`;
+  const sections: EmailWeek[] = weeks.map((week, i) => ({
+    period: `${formatDayMonthDate(week)} a ${formatFullDate(addDays(week, 6))}`,
+    rows: schedules[i].days.map((d) => ({
+      label: `${capitalize(formatWeekday(d.day))}, ${formatDayMonthDate(d.day)}`,
+      closed: d.closed,
+      people: d.people,
+    })),
   }));
 
   const ok = await sendEmails(
@@ -138,70 +146,93 @@ export async function sendScheduleEmailAction(start: string): Promise<ActionResu
       return {
         to: m.email,
         subject,
-        html: scheduleHtml({ greeting: firstName, period, rows, colors, storeName: siteConfig.name, userId: m.user_id }),
-        text: scheduleText({ greeting: firstName, period, rows, storeName: siteConfig.name }),
+        html: scheduleHtml({ greeting: firstName, weeks: sections, colors, storeName: siteConfig.name, userId: m.user_id }),
+        text: scheduleText({ greeting: firstName, weeks: sections, storeName: siteConfig.name }),
       };
     }),
   );
   if (!ok) return { ok: false, error: "O serviço de e-mail recusou o envio. Tente novamente em instantes." };
 
+  const people = `${recipients.length} ${recipients.length === 1 ? "pessoa" : "pessoas"}`;
   return {
     ok: true,
     data: { sent: recipients.length },
-    message: `Escala enviada para ${recipients.length} ${recipients.length === 1 ? "pessoa" : "pessoas"}.`,
+    message:
+      weeks.length === 1 ? `Escala enviada para ${people}.` : `Escala de ${weeks.length} semanas enviada para ${people}.`,
   };
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type EmailRows = { label: string; closed: boolean; people: { userId: string; name: string }[] }[];
+type EmailWeek = {
+  period: string;
+  rows: { label: string; closed: boolean; people: { userId: string; name: string }[] }[];
+};
 
-function scheduleText({ greeting, period, rows, storeName }: { greeting: string; period: string; rows: EmailRows; storeName: string }) {
-  const lines = rows.map(
-    (r) => `${r.label}: ${r.closed ? "loja fechada" : r.people.length ? r.people.map((p) => p.name).join(", ") : "ninguém de folga"}`,
-  );
-  return [`Olá${greeting ? `, ${greeting}` : ""}!`, "", `Esta é a escala de folgas de ${period}:`, "", ...lines, "", `— ${storeName}`].join("\n");
+function scheduleText({ greeting, weeks, storeName }: { greeting: string; weeks: EmailWeek[]; storeName: string }) {
+  const intro = weeks.length === 1 ? `Esta é a escala de folgas de ${weeks[0].period}:` : "Estas são as escalas de folgas das próximas semanas:";
+  const blocks = weeks.flatMap((w) => [
+    ...(weeks.length > 1 ? [`Semana de ${w.period}`] : []),
+    ...w.rows.map(
+      (r) => `${r.label}: ${r.closed ? "loja fechada" : r.people.length ? r.people.map((p) => p.name).join(", ") : "ninguém de folga"}`,
+    ),
+    "",
+  ]);
+  return [`Olá${greeting ? `, ${greeting}` : ""}!`, "", intro, "", ...blocks, `— ${storeName}`].join("\n");
 }
 
 function scheduleHtml({
   greeting,
-  period,
-  rows,
+  weeks,
   colors,
   storeName,
   userId,
 }: {
   greeting: string;
-  period: string;
-  rows: EmailRows;
+  weeks: EmailWeek[];
   colors: StaffColorMap;
   storeName: string;
   userId: string;
 }) {
-  const body = rows
-    .map((r) => {
-      const names = r.closed
-        ? `<em style="color:#888">Loja fechada</em>`
-        : r.people.length
-          ? r.people
-              .map((p) => {
-                const { bg, text } = staffColor(colors, p.userId);
-                const label = p.userId === userId ? `${escapeHtml(p.name)} (você)` : escapeHtml(p.name);
-                const outline = p.userId === userId ? ";box-shadow:0 0 0 2px #888" : "";
-                return `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:999px;background:${bg};color:${text};font-weight:bold${outline}">${label}</span>`;
-              })
-              .join(" ")
-          : `<span style="color:#888">ninguém de folga</span>`;
-      return `<tr><td style="padding:8px 12px;border-bottom:1px solid #eee;white-space:nowrap">${escapeHtml(r.label)}</td><td style="padding:8px 12px;border-bottom:1px solid #eee">${names}</td></tr>`;
-    })
+  const table = (rows: EmailWeek["rows"]) => {
+    const body = rows
+      .map((r) => {
+        const names = r.closed
+          ? `<em style="color:#888">Loja fechada</em>`
+          : r.people.length
+            ? r.people
+                .map((p) => {
+                  const { bg, text } = staffColor(colors, p.userId);
+                  const label = p.userId === userId ? `${escapeHtml(p.name)} (você)` : escapeHtml(p.name);
+                  const outline = p.userId === userId ? ";box-shadow:0 0 0 2px #888" : "";
+                  return `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:999px;background:${bg};color:${text};font-weight:bold${outline}">${label}</span>`;
+                })
+                .join(" ")
+            : `<span style="color:#888">ninguém de folga</span>`;
+        return `<tr><td style="padding:8px 12px;border-bottom:1px solid #eee;white-space:nowrap">${escapeHtml(r.label)}</td><td style="padding:8px 12px;border-bottom:1px solid #eee">${names}</td></tr>`;
+      })
+      .join("");
+    return `<table style="width:100%;border-collapse:collapse;font-size:14px">
+<thead><tr><th style="text-align:left;padding:8px 12px;border-bottom:2px solid #ddd">Dia</th><th style="text-align:left;padding:8px 12px;border-bottom:2px solid #ddd">De folga</th></tr></thead>
+<tbody>${body}</tbody></table>`;
+  };
+
+  const intro =
+    weeks.length === 1
+      ? `Esta é a escala de folgas de <strong>${escapeHtml(weeks[0].period)}</strong>:`
+      : "Estas são as escalas de folgas das próximas semanas:";
+  const sections = weeks
+    .map((w) =>
+      weeks.length === 1
+        ? table(w.rows)
+        : `<h2 style="margin:24px 0 8px;font-size:15px">Semana de ${escapeHtml(w.period)}</h2>${table(w.rows)}`,
+    )
     .join("");
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#222;background:#fafafa">
 <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #eee;border-radius:12px;padding:24px">
 <p style="margin:0 0 8px">Olá${greeting ? `, ${escapeHtml(greeting)}` : ""}!</p>
-<p style="margin:0 0 16px">Esta é a escala de folgas de <strong>${escapeHtml(period)}</strong>:</p>
-<table style="width:100%;border-collapse:collapse;font-size:14px">
-<thead><tr><th style="text-align:left;padding:8px 12px;border-bottom:2px solid #ddd">Dia</th><th style="text-align:left;padding:8px 12px;border-bottom:2px solid #ddd">De folga</th></tr></thead>
-<tbody>${body}</tbody></table>
+<p style="margin:0 0 16px">${intro}</p>
+${sections}
 <p style="margin:16px 0 0;color:#888;font-size:12px">${escapeHtml(storeName)}</p>
 </div></body></html>`;
 }
